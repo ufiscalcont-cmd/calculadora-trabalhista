@@ -1,0 +1,69 @@
+# Calculadora Trabalhista — uFiscal
+
+Ferramenta web gratuita para cálculos trabalhistas com as tabelas de **2026**. Roda no navegador, sem cadastro e sem servidor: os dados digitados ficam só no aparelho de quem usa.
+
+**Acesse:** https://ufiscalcont-cmd.github.io/calculadora-trabalhista/
+
+## O que calcula
+
+**Rescisão** — todos os motivos de desligamento:
+dispensa sem justa causa, pedido de demissão, justa causa, acordo (art. 484-A), rescisão indireta, culpa recíproca, término de contrato a prazo/experiência, rescisão antecipada pelo empregador (art. 479) ou pelo empregado (art. 480, com ou sem cláusula assecuratória) e falecimento.
+
+- Saldo de salário, aviso prévio proporcional (Lei 12.506/2011) indenizado, trabalhado ou descontado, com projeção no tempo de serviço
+- 13º proporcional e 13º sobre o aviso, férias vencidas (com dobra automática quando passou o período concessivo), proporcionais e sobre o aviso, sempre com 1/3
+- Faltas que reduzem férias (art. 130) e meses perdidos de 13º
+- Insalubridade (10/20/40% sobre salário mínimo, salário base ou piso) ou periculosidade, gratificações e média de variáveis
+- Indenização adicional da Lei 7.238/84 (dispensa nos 30 dias antes da data-base), multa do art. 477, indenizações dos arts. 479/480
+- INSS e IRRF separados para salário e 13º, salário-família proporcional, pensão, adiantamentos
+- FGTS do mês, multa de 40% ou 20%, saque, regras de aprendiz (2%) e doméstico (3,2%)
+- Estimativa de seguro-desemprego (valor e número de parcelas)
+- Prazo de pagamento (10 dias), memória de cálculo, demonstrativo para imprimir/PDF e resumo para WhatsApp
+
+**Férias** — gozo, abono pecuniário, dobra, adiantamento do 13º, INSS na competência, IRRF em separado, data de pagamento e de retorno.
+
+**13º salário** — avos automáticos pela admissão, 1ª e 2ª parcelas, INSS, IRRF com redutor, FGTS de cada parcela.
+
+**Folha e horas extras** — divisor pela jornada (44h, 42h, 40h — EC 141/2026), horas extras com dois percentuais, adicional noturno com hora reduzida (urbano 20%, rural 25%), DSR sobre variáveis com contagem automática de dias, faltas, atrasos, vale-transporte, salário-família, e **custo para a empresa** por regime (Simples, Anexo IV, Presumido/Real com RAT×FAP e terceiros, MEI, doméstico) com provisões de 13º e férias.
+
+**Tabelas 2026** — editáveis na própria tela, para atualizar quando sair portaria nova.
+
+## Tabelas e fontes
+
+| Item | Valor 2026 | Fonte |
+|---|---|---|
+| Salário mínimo | R$ 1.621,00 | Decreto 12.797/2025 |
+| INSS | 7,5% até 1.621,00 · 9% até 2.902,84 · 12% até 4.354,27 · 14% até 8.475,55 (teto) | Portaria Interministerial MPS/MF 13/2026 |
+| IRRF | Isento até 2.428,80 · 7,5% (182,16) · 15% (394,16) · 22,5% (675,49) · 27,5% (908,73) | Tabela vigente desde maio/2025 (MP 1.294/2025) |
+| Redução do IRRF | Zera até R$ 5.000; entre 5.000,01 e 7.350: 978,62 − 0,133145 × rendimentos; vale também para o 13º | Lei 15.270/2025 |
+| Dependente / simplificado | R$ 189,59 / R$ 607,20 | RFB |
+| Salário-família | R$ 67,54 por filho, remuneração até R$ 1.980,38 | Portaria Interministerial MPS/MF 13/2026 |
+| Seguro-desemprego | até 2.222,17 × 0,8; até 3.703,99: excedente × 0,5 + 1.777,74; teto 2.518,65; piso 1.621,00 | MTE, vigência 11/01/2026 |
+| Jornada | 42h a partir de dez/2026 e 40h a partir de dez/2027 | EC 141/2026 |
+
+## Critérios adotados
+
+- Arredondamento comercial em centavos em cada verba.
+- Aviso indenizado: incide FGTS (Súmula 305 TST); não incide INSS nem IRRF.
+- Férias indenizadas + 1/3: sem INSS, IRRF e FGTS (Súmula 386 STJ; OJ 195 SDI-1).
+- 13º sobre o aviso indenizado: INSS, IRRF (tributação exclusiva) e FGTS.
+- No acordo e na culpa recíproca, a projeção do aviso usa os dias efetivamente indenizados (metade, arredondada para baixo).
+- No aviso trabalhado dado pelo empregador, 30 dias são cumpridos e os dias proporcionais são indenizados.
+- O desconto simplificado não é usado no IRRF do 13º (tributação exclusiva); a opção fica em `TABELAS_2026.irrf.simplificadoNo13`.
+- A dobra de férias não sofre INSS nem FGTS (Lei 8.212/91, art. 28, §9º, "d").
+
+Fora do escopo: correção e juros de ações trabalhistas, estabilidades, cláusulas específicas de convenções, PLR e médias calculadas mês a mês.
+
+## Estrutura
+
+```
+index.html        interface
+app.js            formulários, resultados, impressão
+calc.js           motor de cálculo (funções puras, usável no Node)
+tests/            testes automatizados
+assets/           logo e ícone
+```
+
+Testes: `node --test tests/calc.test.js`
+
+> Ferramenta de apoio. Confira com o seu contador antes de pagar ou homologar.
+> **uFiscal** · Contabilidade · Assessoria Tributária · Consultoria Contábil · Paripiranga/BA · (75) 99942-8001 · ufiscal.cont@gmail.com · [www.ufiscal.com.br](https://www.ufiscal.com.br)

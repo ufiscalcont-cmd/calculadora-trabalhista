@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculadora Trabalhista — uFiscal</title>
+<meta name="description" content="Rescisão, férias, 13º, horas extras, INSS, IRRF e FGTS com as tabelas de 2026. Ferramenta gratuita da uFiscal.">
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<style>
+  :root{
+    --bg:#f4f4f4; --card:#fff; --ink:#111; --muted:#5f6368; --line:#e2e2e2;
+    --ok:#13795b; --ok-soft:#e5f5ee; --warn:#b25e09; --warn-soft:#fdf1e3; --err:#c0262d; --err-soft:#fdeaea;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:15px/1.5 Arial,"Helvetica Neue",Helvetica,sans-serif;background:var(--bg);color:var(--ink)}
+  header{background:#000;color:#fff}
+  .topo{max-width:1200px;margin:0 auto;padding:14px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  .topo img{height:48px;width:auto;display:block}
+  .topo nav{display:flex;gap:18px;font-size:14px}
+  .topo nav a{color:#fff;text-decoration:none;opacity:.85}
+  .topo nav a:hover{opacity:1;text-decoration:underline}
+  .hero{border-top:1px solid #222;background:#0b0b0b}
+  .hero div{max-width:1200px;margin:0 auto;padding:26px 14px 0}
+  .hero h1{margin:0 0 6px;font-size:clamp(24px,4vw,34px);line-height:1.1;letter-spacing:-.5px}
+  .hero p{margin:0 0 18px;color:#c9c9c9;font-size:15px;max-width:760px}
+  .abas{display:flex;gap:4px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .abas::-webkit-scrollbar{display:none}
+  .abas button{all:unset;cursor:pointer;padding:11px 16px;color:#bdbdbd;font-weight:600;font-size:14px;border-radius:8px 8px 0 0;white-space:nowrap}
+  .abas button:hover{color:#fff}
+  .abas button[aria-selected=true]{background:var(--bg);color:#000}
+  main{max-width:1200px;margin:0 auto;padding:18px 14px 60px}
+  .painel{display:none}
+  .painel.ativo{display:block}
+  .layout{display:grid;gap:16px;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);align-items:start}
+  @media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:18px;margin-bottom:16px}
+  .card h2{margin:0 0 12px;font-size:17px;letter-spacing:-.2px}
+  .card h2::before{content:"";display:inline-block;width:4px;height:16px;background:#000;margin-right:8px;vertical-align:-2px}
+  .card h3{font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin:18px 0 8px;border-top:1px solid var(--line);padding-top:14px}
+  .card h3:first-of-type{border-top:0;padding-top:0;margin-top:4px}
+  .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+  .campo label{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+  .campo small{display:block;font-size:12px;color:var(--muted);margin-top:3px;line-height:1.35}
+  .campo.larga{grid-column:1/-1}
+  select,input[type=text],input[type=date],input[type=month],input[type=number]{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:16px;background:#fff;color:var(--ink)}
+  select:focus,input:focus{outline:2px solid #000;outline-offset:-1px}
+  .check{display:flex;gap:8px;align-items:flex-start;font-size:14px;color:var(--ink);margin:0;cursor:pointer}
+  .check input{margin-top:3px;flex:none;accent-color:#000;width:16px;height:16px}
+  details.mais{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+  details.mais>summary{cursor:pointer;font-weight:600;font-size:14px}
+  details.mais[open]>summary{margin-bottom:12px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .btn{border:0;border-radius:6px;padding:10px 16px;font:inherit;font-weight:600;cursor:pointer;background:#efefef;color:#000}
+  .btn.pri{background:#000;color:#fff}
+  .btn.pri:hover{background:#2a2a2a}
+  .btn.ghost{background:transparent;border:1px solid var(--line)}
+  .btn.sm{padding:6px 10px;font-size:13px}
+  .res-vazio{color:var(--muted);text-align:center;padding:40px 10px}
+  .destaques{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:14px}
+  .dest{border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+  .dest span{display:block;font-size:12px;color:var(--muted)}
+  .dest b{font-size:18px;letter-spacing:-.3px}
+  .dest.forte{background:#000;color:#fff;border-color:#000}
+  .dest.forte span{color:#bdbdbd}
+  table{border-collapse:collapse;width:100%}
+  th,td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left;font-size:13.5px;vertical-align:top}
+  th{color:var(--muted);font-weight:600;font-size:12px}
+  td.v,th.v{text-align:right;white-space:nowrap}
+  td.i,th.i{text-align:center;font-size:11.5px;color:var(--muted)}
+  tr.desc td.v{color:var(--err)}
+  tr.tot td{font-weight:700;border-top:2px solid #000}
+  .ref{color:var(--muted);font-size:12px}
+  .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .avisos{list-style:none;margin:12px 0 0;padding:0}
+  .avisos li{background:var(--warn-soft);color:#7a4306;border-radius:6px;padding:8px 10px;font-size:13px;margin-bottom:6px}
+  .info{background:#f1f1f1;color:#222;border-left:3px solid #000;border-radius:6px;padding:10px 12px;font-size:13px;margin:10px 0}
+  .memoria{font-size:13px}
+  .memoria summary{cursor:pointer;font-weight:600;margin:12px 0 6px}
+  .memoria table td,.memoria table th{font-size:12.5px;padding:4px 6px}
+  .pill{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:600;background:#efefef}
+  .pill.ok{background:var(--ok-soft);color:var(--ok)}
+  .pill.no{background:var(--err-soft);color:var(--err)}
+  .erro{background:var(--err-soft);color:var(--err);border-radius:6px;padding:10px 12px;font-size:14px}
+  .tab-ed td input{font-size:14px;padding:6px 8px}
+  .law li{margin:4px 0;font-size:13.5px}
+  footer.site{background:#000;color:#bdbdbd;padding:28px 14px;font-size:13.5px}
+  footer.site .in{max-width:1200px;margin:0 auto;display:flex;gap:28px;flex-wrap:wrap;justify-content:space-between;align-items:flex-start}
+  footer.site img{height:40px}
+  footer.site a{color:#fff;text-decoration:none}
+  footer.site p{margin:4px 0}
+  .small{font-size:12.5px}
+  #printArea{display:none}
+  @media print{
+    @page{size:A4;margin:14mm}
+    body{background:#fff}
+    body>*:not(#printArea){display:none!important}
+    #printArea{display:block!important;font:11.5px/1.45 Arial,sans-serif;color:#000}
+    #printArea .logo{height:40px;filter:invert(1)}
+    #printArea .cab{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #000;padding-bottom:8px;margin-bottom:10px}
+    #printArea h1{font-size:16px;margin:0}
+    #printArea table{margin:8px 0}
+    #printArea th,#printArea td{border-bottom:1px solid #999;padding:4px 5px;font-size:11px}
+    #printArea .meta{display:grid;grid-template-columns:1fr 1fr;gap:2px 20px;margin:6px 0 10px}
+    #printArea .ass{display:flex;gap:40px;margin-top:50px}
+    #printArea .ass div{flex:1;border-top:1px solid #000;padding-top:4px;text-align:center}
+    #printArea .rod{margin-top:24px;font-size:9.5px;color:#444;border-top:1px solid #999;padding-top:6px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="topo">
+    <a href="https://www.ufiscal.com.br" aria-label="uFiscal"><img src="assets/logo-ufiscal.png" alt="uFiscal — Inteligência em negócios"></a>
+    <nav><a href="https://www.ufiscal.com.br">Site</a><a href="https://wa.me/5575999428001">Fale com a gente</a></nav>
+  </div>
+  <div class="hero"><div>
+    <h1>Calculadora Trabalhista</h1>
+    <p>Rescisão, férias, 13º, horas extras e folha com as tabelas de 2026: INSS, IRRF com o redutor da Lei 15.270/2025, FGTS, salário-família, seguro-desemprego e o divisor da EC 141/2026.</p>
+    <div class="abas" role="tablist">
+      <button role="tab" data-aba="rescisao" aria-selected="true">Rescisão</button>
+      <button role="tab" data-aba="ferias" aria-selected="false">Férias</button>
+      <button role="tab" data-aba="decimo" aria-selected="false">13º salário</button>
+      <button role="tab" data-aba="folha" aria-selected="false">Folha e horas extras</button>
+      <button role="tab" data-aba="tabelas" aria-selected="false">Tabelas 2026</button>
+    </div>
+  </div></div>
+</header>
+
+<main>
+  <section class="painel ativo" id="p-rescisao">
+    <div class="layout">
+      <form class="card" id="f-rescisao" autocomplete="off"></form>
+      <div id="r-rescisao"><div class="card res-vazio">Preencha os dados e toque em <b>Calcular rescisão</b>.</div></div>
+    </div>
+  </section>
+  <section class="painel" id="p-ferias">
+    <div class="layout">
+      <form class="card" id="f-ferias" autocomplete="off"></form>
+      <div id="r-ferias"><div class="card res-vazio">Preencha os dados e toque em <b>Calcular férias</b>.</div></div>
+    </div>
+  </section>
+  <section class="painel" id="p-decimo">
+    <div class="layout">
+      <form class="card" id="f-decimo" autocomplete="off"></form>
+      <div id="r-decimo"><div class="card res-vazio">Preencha os dados e toque em <b>Calcular 13º</b>.</div></div>
+    </div>
+  </section>
+  <section class="painel" id="p-folha">
+    <div class="layout">
+      <form class="card" id="f-folha" autocomplete="off"></form>
+      <div id="r-folha"><div class="card res-vazio">Preencha os dados e toque em <b>Calcular folha</b>.</div></div>
+    </div>
+  </section>
+  <section class="painel" id="p-tabelas">
+    <div class="card" id="tabelas"></div>
+  </section>
+
+  <section class="card">
+    <details>
+      <summary><b>Regras aplicadas pela calculadora</b></summary>
+      <ul class="law">
+        <li><b>Aviso prévio:</b> 30 dias + 3 por ano completo, até 90 (Lei 12.506/2011). O proporcional só vale quando o empregador dispensa; no pedido de demissão são 30 dias. Aviso indenizado projeta o contrato para 13º e férias (art. 487, §1º; OJ 82 SDI-1). No aviso trabalhado, 30 dias são cumpridos e os dias proporcionais são indenizados.</li>
+        <li><b>13º:</b> 1/12 por mês com 15 dias ou mais de trabalho (Lei 4.090/62). Não é devido na justa causa.</li>
+        <li><b>Férias:</b> avos contados do início do período aquisitivo; dias reduzidos por faltas (art. 130); dobra quando o período concessivo venceu (art. 137); sem proporcionais na justa causa (Súmula 171 TST); proporcionais devidas no pedido de demissão com menos de 1 ano (Súmula 261 TST).</li>
+        <li><b>Acordo (art. 484-A):</b> metade do aviso indenizado, multa de 20% do FGTS, saque de até 80%, sem seguro-desemprego.</li>
+        <li><b>Culpa recíproca:</b> 50% do aviso, do 13º e das férias proporcionais (Súmula 14 TST) e multa de 20%.</li>
+        <li><b>Contrato a prazo:</b> rescisão antecipada pelo empregador paga metade dos dias restantes (art. 479); pelo empregado, pode haver desconto até o mesmo limite (art. 480). Com cláusula assecuratória, valem as regras do prazo indeterminado (art. 481).</li>
+        <li><b>Incidências:</b> aviso indenizado — FGTS sim, INSS e IRRF não; férias indenizadas + 1/3 — sem INSS, IRRF e FGTS (Súmula 386 STJ; OJ 195 SDI-1); 13º — INSS e IRRF em separado, com tributação exclusiva; abono pecuniário — isento.</li>
+        <li><b>IRRF 2026:</b> tabela progressiva, dedução de R$ 189,59 por dependente ou desconto simplificado de R$ 607,20 (o mais vantajoso), e redução da Lei 15.270/2025: zera o imposto até R$ 5.000 de rendimentos tributáveis e diminui gradualmente até R$ 7.350. A redução também vale para o 13º.</li>
+        <li><b>Lei 7.238/84, art. 9º:</b> dispensa sem justa causa nos 30 dias antes da data-base, contada a projeção do aviso, gera indenização de 1 salário (Súmulas 182 e 242 TST).</li>
+        <li><b>Prazo de pagamento:</b> 10 dias corridos do término do contrato (art. 477, §6º). Atraso gera multa de 1 salário (art. 477, §8º).</li>
+        <li><b>Jornada e divisor:</b> divisor = horas semanais × 5 (44h → 220; 40h → 200, Súmula 431 TST). Pela EC 141/2026 a jornada máxima cai para 42h em dezembro de 2026 e 40h em dezembro de 2027, sem redução de salário.</li>
+        <li><b>Hora noturna:</b> 52min30s e adicional de 20% no trabalho urbano (art. 73); 25% sem redução no rural (Lei 5.889/73).</li>
+      </ul>
+      <p class="info">Fora do escopo: correção monetária e juros de ações trabalhistas, estabilidades (gestante, acidentária, CIPA), cláusulas próprias de convenções coletivas, PLR e cálculo de médias a partir do histórico mês a mês. Ferramenta de apoio: confira com o seu contador antes de pagar ou homologar.</p>
+    </details>
+  </section>
+</main>
+
+<footer class="site"><div class="in">
+  <div><img src="assets/logo-ufiscal.png" alt="uFiscal"><p style="margin-top:10px">Contabilidade · Assessoria Tributária · Consultoria Contábil</p><p>Paripiranga/BA · atendendo Bahia e Sergipe</p></div>
+  <div><p><b style="color:#fff">Contato</b></p><p>WhatsApp: <a href="https://wa.me/5575999428001">(75) 99942-8001</a></p><p>E-mail: ufiscal.cont@gmail.com</p><p>Instagram: <a href="https://instagram.com/ufiscal.cont">@ufiscal.cont</a></p><p><a href="https://www.ufiscal.com.br">www.ufiscal.com.br</a></p></div>
+  <div><p class="small">Os dados digitados ficam só no seu navegador.<br>Ferramenta de apoio — não substitui orientação profissional.</p></div>
+</div></footer>
+<div id="printArea"></div>
+
+<script src="calc.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
