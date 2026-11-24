@@ -214,7 +214,8 @@
   function estimarFgts() {
     const v = ler('rescisao');
     const adm = dt(v.admissao), saida = dt(v.saida);
-    if (!adm || !saida || !num(v.salario)) { alert('Informe admissão, saída e salário para estimar.'); return; }
+    const nota = (t) => { const el = $('#f-rescisao [data-campo="saldoFgts"] small'); el.innerHTML = esc(t); };
+    if (!adm || !saida || !num(v.salario)) { nota('Informe admissão, saída e salário para estimar.'); return; }
     const meses = C.util.mesesCompletos(adm, saida);
     const risco = v.risco === 'periculosidade' ? num(v.salario) * 0.3 : isInsal(v) ? (v.baseInsalubridade === 'salario' ? num(v.salario) : num(v.baseInsalubridadeValor) || TAB.salarioMinimo) * ({ insal10: 0.1, insal20: 0.2, insal40: 0.4 }[v.risco]) : 0;
     const rem = num(v.salario) + risco + num(v.gratificacao) + num(v.mediaVariaveis);
@@ -223,7 +224,7 @@
     const el = $('#f-rescisao').elements.saldoFgts;
     el.value = est.toLocaleString('pt-BR', { minimumFractionDigits: 2 });
     el.dispatchEvent(new Event('input', { bubbles: true }));
-    alert(`Estimativa: ${meses} meses de depósitos (salário, 13º e 1/3 de férias), sem juros e atualização. Use o extrato da Caixa sempre que possível.`);
+    nota(`Estimativa: ${meses} meses de depósitos (salário, 13º e 1/3 de férias), sem juros e atualização. Use o extrato da Caixa sempre que possível.`);
   }
 
   /* ---------------- cálculo e saída ---------------- */
@@ -425,7 +426,7 @@
       <div class="meta">${meta.join('')}</div>${res}
       ${nome === 'rescisao' ? '<div class="ass"><div>Empregador</div><div>Empregado</div></div>' : ''}
       <div class="rod">Cálculo de conferência gerado pela Calculadora Trabalhista uFiscal com tabelas de ${TAB.ano}. Não substitui o TRCT oficial. uFiscal · Contabilidade · Assessoria Tributária · Consultoria Contábil · (75) 99942-8001 · ufiscal.cont@gmail.com · www.ufiscal.com.br</div>`;
-    window.print();
+    try { window.print(); } catch (_) { /* impressão bloqueada neste ambiente */ }
   }
 
   function copiar(nome, btn) {
