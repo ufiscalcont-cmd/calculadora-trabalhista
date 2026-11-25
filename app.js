@@ -51,6 +51,8 @@
       { sec: 'Remuneração' },
       ...camposRemuneracao,
       { n: 'variaveisMes', l: 'Variáveis do mês da saída', t: 'money', h: 'HE, comissões, adicionais do próprio mês (com DSR).' },
+      { n: 'faltasMes', l: 'Faltas injustificadas no mês da saída (dias)', t: 'dec' },
+      { n: 'dsrPerdidosMes', l: 'DSR perdidos no mês da saída', t: 'int' },
       { sec: 'Férias e 13º' },
       { n: 'feriasVencidas', l: 'Períodos de férias vencidos e não gozados', t: 'int', d: '0', h: 'A dobra (art. 137) é aplicada sozinha quando o prazo de concessão já passou.' },
       { n: 'faltasPeriodoAtual', l: 'Faltas injustificadas no período aquisitivo atual', t: 'int', d: '0' },
@@ -68,7 +70,7 @@
       { n: 'multa477', l: 'Pagamento fora do prazo — multa do art. 477, §8º', t: 'check' },
       { sec: 'Seguro-desemprego', adv: true },
       { n: 'mediaUltimos3', l: 'Média dos 3 últimos salários', t: 'money', h: 'Em branco usa a remuneração informada.' },
-      { n: 'mesesSeguro', l: 'Meses trabalhados (carência)', t: 'int', h: 'Em branco usa o tempo deste contrato.' },
+      { n: 'mesesSeguro', l: 'Meses trabalhados (carência)', t: 'int', h: 'Em branco usa o tempo deste contrato. Doméstico: 15 meses nos últimos 24, 3 parcelas de 1 salário mínimo.' },
       { n: 'solicitacaoSeguro', l: 'Solicitação', t: 'select', o: [['1', '1ª solicitação'], ['2', '2ª solicitação'], ['3', '3ª ou mais']] },
       { btn: 'Calcular rescisão' },
     ],
@@ -291,12 +293,12 @@
       <div class="destaques">
         ${dest('Líquido a receber', R(r.liquido), true)}
         ${dest('Total bruto', R(r.proventos))}
-        ${dest(`Multa FGTS ${Math.round(r.fgts.percMulta * 100)}%`, R(r.fgts.multa))}
+        ${r.fgts.domestico32 ? dest('Indenização 3,2% do mês (doméstico)', R(r.fgts.domestico32)) : r.fgts.percMulta ? dest(`Multa FGTS ${Math.round(r.fgts.percMulta * 100)}%`, R(r.fgts.multa)) : dest('Multa do FGTS', 'não há')}
         ${dest('FGTS do mês (depositar)', R(r.fgts.mes))}
         ${r.fgts.saque !== 'não' ? dest(`Saque FGTS (${r.fgts.saque})`, r.fgts.saldoInformado ? R(r.fgts.totalSaque) : 'informe o saldo') : dest('Saque do FGTS', 'não')}
         ${s ? dest('Seguro-desemprego', s.direito ? `${s.parcelas}× ${R(s.parcela)}` : 'sem carência') : ''}
       </div>
-      <p class="small"><b>${esc(r.tipo)}</b><br>Tempo de serviço: ${r.tempoServico} · Aviso: ${r.aviso.diasLei} dias pela lei${r.aviso.diasIndenizados ? `, ${r.aviso.diasIndenizados.toLocaleString('pt-BR')} indenizados` : ''} · Projeção: <b>${r.projecao}</b> · Pagar até <b>${r.prazoPagamento}</b></p>
+      <p class="small"><b>${esc(r.tipo)}</b><br>Tempo de serviço: ${r.tempoServico} · Aviso: ${r.aviso.diasDevidos ? `${r.aviso.diasDevidos} dias${r.aviso.diasIndenizados ? `, ${r.aviso.diasIndenizados.toLocaleString('pt-BR')} indenizados` : r.aviso.desconto ? ', descontado' : r.aviso.diasTrabalhados ? ', cumprido' : ''}` : 'não se aplica'} · Projeção: <b>${r.projecao}</b> · Pagar até <b>${r.prazoPagamento}</b></p>
       <div class="scroll"><table>
         <tr><th>Verba</th><th class="v">Valor</th><th class="i">INSS</th><th class="i">IRRF</th><th class="i">FGTS</th></tr>
         ${rows}
@@ -315,12 +317,12 @@
       <details><summary>INSS</summary>${tabINSS(r.inss.mes, 'Sobre salário')}${tabINSS(r.inss.decimo, 'Sobre 13º salário')}</details>
       <details><summary>IRRF</summary>${tabIR(r.irrf.mes, 'Sobre salário')}${tabIR(r.irrf.decimo, 'Sobre 13º salário (tributação exclusiva)')}</details>
       <details><summary>FGTS</summary><table>
-        <tr><td>Base do mês rescisório (saldo, variáveis, aviso indenizado e 13º)</td><td class="v">${R(r.fgts.base)}</td></tr>
+        <tr><td>Base do mês rescisório (saldo, variáveis, aviso indenizado e 13º, menos faltas)</td><td class="v">${R(r.fgts.base)}</td></tr>
         <tr><td>Depósito do mês (${(r.fgts.aliquota * 100).toLocaleString('pt-BR')}%)</td><td class="v">${R(r.fgts.mes)}</td></tr>
         <tr><td>Saldo para fins rescisórios informado</td><td class="v">${R(r.fgts.saldoInformado)}</td></tr>
         <tr><td>Base da multa</td><td class="v">${R(r.fgts.baseMulta)}</td></tr>
         <tr class="tot"><td>Multa ${Math.round(r.fgts.percMulta * 100)}% (recolher por GRRF/FGTS Digital)</td><td class="v">${R(r.fgts.multa)}</td></tr></table></details>
-      ${s ? `<details><summary>Seguro-desemprego</summary><p>Parcela estimada ${R(s.parcela)} · ${s.parcelas} parcela(s) · total ${R(s.total)}. Carência para esta solicitação: ${s.carencia} meses. O valor oficial é definido pelo MTE no pedido.</p></details>` : ''}
+      ${s ? `<details><summary>Seguro-desemprego</summary><p>Parcela estimada ${R(s.parcela)} · ${s.parcelas} parcela(s) · total ${R(s.total)}. Carência: ${s.carencia} meses${s.domestico ? ' nos últimos 24 (doméstico, LC 150/2015)' : ''}. O valor oficial é definido pelo MTE no pedido.</p></details>` : ''}
     </div>`;
   }
 

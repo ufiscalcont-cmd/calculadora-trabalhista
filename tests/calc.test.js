@@ -74,7 +74,7 @@ test('Rescisão sem justa causa — caso completo conferido à mão', () => {
   eq(linha(r, '70').valor, 250, '13º sobre aviso 1/12');
   eq(linha(r, '65').valor, 3000, 'férias vencidas simples');
   eq(linha(r, '66').valor, 2250, 'férias proporcionais 9/12');
-  eq(linha(r, '71').valor, 333.33, 'férias + 1/3 sobre aviso (1/12)');
+  eq(r.linhas.filter((l) => l.cod === '71').reduce((a, l) => a + l.valor, 0), 333.33, 'férias + 1/3 sobre aviso (1/12)');
   eq(r.inss.mes.valor, 155.69, 'INSS saldo');
   eq(r.inss.decimo.valor, 248.60, 'INSS 13º');
   eq(r.irrf.mes.valor, 0, 'IR mensal');
@@ -183,4 +183,46 @@ test('Seguro-desemprego 2026', () => {
 test('Salário-família 2026', () => {
   eq(C.calcSalarioFamilia(1900, 2), 135.08, '2 filhos');
   eq(C.calcSalarioFamilia(2000, 2), 0, 'acima do limite');
+});
+
+test('Férias sobre aviso em avos, sem diferença de centavo', () => {
+  const r = C.calcRescisao({ tipo: 'sem_justa_causa', admissao: '2025-03-02', saida: '2026-03-31', salario: 1621, feriasVencidas: 1 });
+  const l = r.linhas.filter((x) => x.cod === '71');
+  eq(l[0].valor, 135.08, 'férias 1/12');
+  eq(l[1].valor, 45.03, '1/3');
+});
+
+test('Art. 477, §5º: compensação limitada e líquido nunca negativo', () => {
+  const r = C.calcRescisao({ tipo: 'pedido_demissao', aviso: 'nao_cumprido', admissao: '2024-07-01', saida: '2026-07-10', salario: 3000, outrosDescontos: 500 });
+  assert.ok(r.liquido >= 0);
+  eq(r.liquido, 0, 'líquido zerado');
+  assert.ok(r.avisos.some((a) => a.includes('§5º')));
+  const r2 = C.calcRescisao({ tipo: 'sem_justa_causa', admissao: '2024-07-01', saida: '2026-07-10', salario: 3000, outrosDescontos: 4000 });
+  eq(-linha(r2, '—', 'outros descontos').valor, 3000, 'outros descontos limitados a 1 remuneração');
+});
+
+test('Faltas no mês da saída reduzem saldo, INSS e FGTS', () => {
+  const r = C.calcRescisao({ tipo: 'sem_justa_causa', admissao: '2024-03-01', saida: '2026-11-20', salario: 3000, faltasMes: 2, dsrPerdidosMes: 1 });
+  eq(linha(r, '—', 'Faltas').valor, -300, '3 dias');
+  eq(r.inss.mes.base, 1700, 'base INSS');
+  eq(r.fgts.base, 1700 + 3600 + 3000, 'base FGTS');
+});
+
+test('Súmula 314: projeção que alcança a data-base gera alerta', () => {
+  const r = C.calcRescisao({ tipo: 'sem_justa_causa', admissao: '2014-02-03', saida: '2026-12-09', salario: 3800, mesDataBase: 1 });
+  assert.equal(r.lei7238, false);
+  assert.ok(r.avisos.some((a) => a.includes('Súmula 314')));
+});
+
+test('Doméstico: 3,2% do mês e seguro-desemprego de 3 salários mínimos', () => {
+  const r = C.calcRescisao({ tipo: 'sem_justa_causa', categoria: 'domestico', admissao: '2023-01-09', saida: '2026-11-13', salario: 1621 });
+  eq(r.fgts.multa, 0, 'sem multa');
+  eq(r.fgts.domestico32, C.util.r2(r.fgts.base * 0.032), '3,2%');
+  assert.equal(r.seguro.parcelas, 3);
+  eq(r.seguro.parcela, 1621, 'parcela = salário mínimo');
+});
+
+test('Contrato a prazo acima dos limites gera alerta', () => {
+  const r = C.calcRescisao({ tipo: 'termino_contrato', admissao: '2026-06-01', saida: '2026-09-30', salario: 2000 });
+  assert.ok(r.avisos.some((a) => a.includes('90 dias')));
 });

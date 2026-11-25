@@ -50,6 +50,10 @@ dispensa sem justa causa, pedido de demissão, justa causa, acordo (art. 484-A),
 - No aviso trabalhado dado pelo empregador, 30 dias são cumpridos e os dias proporcionais são indenizados.
 - O desconto simplificado não é usado no IRRF do 13º (tributação exclusiva); a opção fica em `TABELAS_2026.irrf.simplificadoNo13`.
 - A dobra de férias não sofre INSS nem FGTS (Lei 8.212/91, art. 28, §9º, "d").
+- Compensação na rescisão (aviso não cumprido, art. 480, outros descontos) limitada a 1 remuneração (art. 477, §5º); o líquido nunca fica negativo.
+- Projeção do aviso que alcança a data-base: alerta para usar o salário reajustado (Súmula 314 TST).
+- Doméstico: 3,2% de indenização compensatória do mês e seguro-desemprego de 3 salários mínimos (LC 150/2015).
+- Alertas para experiência acima de 90 dias e contrato a prazo acima de 2 anos (art. 445).
 
 Fora do escopo: correção e juros de ações trabalhistas, estabilidades, cláusulas específicas de convenções, PLR e médias calculadas mês a mês.
 
@@ -59,11 +63,11 @@ Fora do escopo: correção e juros de ações trabalhistas, estabilidades, cláu
 index.html        interface
 app.js            formulários, resultados, impressão
 calc.js           motor de cálculo (funções puras, usável no Node)
-tests/            testes automatizados
+tests/            testes automatizados e 20 cenários de rescisão
 assets/           logo e ícone
 ```
 
-Testes: `node --test tests/calc.test.js`
+Testes: `npm test` (ou `node --test tests/*.test.js`) — 45 testes, incluindo 20 cenários de rescisão conferidos com um cálculo independente em Python (`tests/cenarios/oraculo.py`).
 
 > Ferramenta de apoio. Confira com o seu contador antes de pagar ou homologar.
 > **uFiscal** · Contabilidade · Assessoria Tributária · Consultoria Contábil · Paripiranga/BA · (75) 99942-8001 · ufiscal.cont@gmail.com · [www.ufiscal.com.br](https://www.ufiscal.com.br)

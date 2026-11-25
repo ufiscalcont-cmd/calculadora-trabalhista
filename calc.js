@@ -346,6 +346,8 @@
     // inc: m = INSS/IR mensal; t = INSS/IR 13º; f = FGTS; n = sem incidência
     add('50', 'Saldo de salário', `${dSaldo} dias`, saldo, { inss: 'm', ir: 'm', fgts: 1 });
     add('51', 'Variáveis do mês (HE, comissões, adicionais, DSR)', '', variaveisMes, { inss: 'm', ir: 'm', fgts: 1 });
+    const faltasMes = Math.min(dSaldo, num(e.faltasMes)), dsrMes = num(e.dsrPerdidosMes);
+    if (faltasMes + dsrMes > 0) add('—', 'Faltas e DSR perdidos no mês da saída', `${fmtNum(faltasMes)} falta(s) + ${fmtNum(dsrMes)} DSR`, -(fixoMensal / 30) * (faltasMes + dsrMes), { inss: 'm', ir: 'm', fgts: 1 }, 'd');
 
     // salário-família proporcional
     const remMes = fixoMensal + variaveisMes;
@@ -402,7 +404,14 @@
     }
     const totFeriasProj = fProj.itens.reduce((s, it) => s + (it.valor + it.terco) * (it.dobra ? 2 : 1), 0);
     const feriasAviso = tipoEf === TIPOS_RESCISAO.justa_causa ? 0 : r2(totFeriasProj - fSaida.itens.reduce((s, it) => s + (it.valor + it.terco) * (it.dobra ? 2 : 1), 0));
-    if (feriasAviso > 0) {
+    const pS = fSaida.itens.find((i) => i.tipo === 'proporcionais'), pP = fProj.itens.find((i) => i.tipo === 'proporcionais');
+    const mesmoPeriodo = pS && pP && pS.ini.getTime() === pP.ini.getTime() && fProj.itens.length === fSaida.itens.length;
+    if (feriasAviso > 0 && mesmoPeriodo) {
+      const extra = pP.avos - pS.avos;
+      const v = r2(rem * extra / 12 * pS.dias / 30 * tipoEf.prop);
+      add('71', 'Férias sobre aviso indenizado', `${extra}/12`, v, { inss: 0, ir: 0, fgts: 0 });
+      add('71', '1/3 constitucional s/ férias do aviso', '', r2(v / 3), { inss: 0, ir: 0, fgts: 0 });
+    } else if (feriasAviso > 0) {
       add('71', 'Férias + 1/3 sobre aviso indenizado', 'projeção', feriasAviso, { inss: 0, ir: 0, fgts: 0 });
     }
     const avosFeriasSaida = (fSaida.itens.find((i) => i.tipo === 'proporcionais') || {}).avos || 0;
@@ -432,50 +441,89 @@
         add('—', 'Indenização adicional Lei 7.238/84, art. 9º', `data-base ${br(db)}`, fixoMensal, { inss: 0, ir: 0, fgts: 0 });
       }
     }
+    if (mesDB >= 1 && mesDB <= 12) {
+      let db1 = new Date(Date.UTC(saida.getUTCFullYear(), mesDB - 1, 1));
+      if (db1 <= saida) db1 = new Date(Date.UTC(saida.getUTCFullYear() + 1, mesDB - 1, 1));
+      if (db1 <= fimProj) avisos.push(`A projeção do aviso (${br(fimProj)}) alcança a data-base de ${br(db1)}: as verbas devem ser pagas com o salário já reajustado e não cabe a indenização da Lei 7.238 (Súmula 314 TST). Informe o salário reajustado.`);
+    }
+    {
+      const termo = dt(e.terminoContrato);
+      const aPrazo = ['termino_contrato', 'antecipada_empregador', 'antecipada_empregado'].includes(e.tipo);
+      const fimContrato = e.tipo === 'termino_contrato' ? saida : termo;
+      if (aPrazo && fimContrato && difDias(adm, fimContrato) + 1 > 731) avisos.push('Contrato por prazo determinado não pode passar de 2 anos (art. 445). Acima disso ele vira prazo indeterminado: use dispensa sem justa causa ou pedido de demissão.');
+      else if (aPrazo && fimContrato && difDias(adm, fimContrato) + 1 > 90) avisos.push('Se era contrato de experiência, ele passou de 90 dias (art. 445, parágrafo único) e virou prazo indeterminado. Confira o tipo de contrato.');
+      if (termo && termo <= saida && e.tipo !== 'termino_contrato' && aPrazo) avisos.push('A data prevista de término é igual ou anterior à saída: talvez seja caso de "Término do contrato".');
+    }
     if (e.multa477) add('—', 'Multa art. 477, §8º CLT (atraso no pagamento)', '1 salário', salario, { inss: 0, ir: 0, fgts: 0 });
     for (const o of (e.outrosProventos || [])) add('—', o.desc || 'Outro provento', '', num(o.valor), { inss: o.inss ? 'm' : 0, ir: o.ir ? 'm' : 0, fgts: o.fgts ? 1 : 0 });
 
     // ---------- descontos ----------
     const sum = (fn) => r2(linhas.filter((l) => l.grupo === 'p').reduce((s, l) => s + (fn(l) ? l.valor : 0), 0));
-    const baseInssMes = sum((l) => l.inc.inss === 'm');
-    const baseInss13 = sum((l) => l.inc.inss === 't');
+    const base = (fn) => r2(linhas.reduce((s, l) => s + (l.inc && fn(l) ? l.valor : 0), 0)); // inclui faltas do mês
+    const baseInssMes = base((l) => l.inc.inss === 'm');
+    const baseInss13 = base((l) => l.inc.inss === 't');
     const inssMes = calcINSS(baseInssMes, tab);
     const inss13 = calcINSS(baseInss13, tab);
     const dep = num(e.dependentesIR);
     const pensao = num(e.pensao);
-    const irMes = calcIRRF({ rendimentos: sum((l) => l.inc.ir === 'm'), inss: inssMes.valor, dependentes: dep, pensao }, tab);
-    const ir13 = calcIRRF({ rendimentos: sum((l) => l.inc.ir === 't'), inss: inss13.valor, dependentes: dep, simplificado: tab.irrf.simplificadoNo13 }, tab);
+    const irMes = calcIRRF({ rendimentos: base((l) => l.inc.ir === 'm'), inss: inssMes.valor, dependentes: dep, pensao }, tab);
+    const ir13 = calcIRRF({ rendimentos: base((l) => l.inc.ir === 't'), inss: inss13.valor, dependentes: dep, simplificado: tab.irrf.simplificadoNo13 }, tab);
     add('112.1', 'INSS sobre salário', pct(inssMes.aliqEfetiva), -inssMes.valor, {}, 'd');
     add('112.2', 'INSS sobre 13º salário', pct(inss13.aliqEfetiva), -inss13.valor, {}, 'd');
     add('114.1', 'IRRF sobre salário', irMes.reducao > 0 ? 'c/ redutor Lei 15.270' : '', -irMes.valor, {}, 'd');
     add('114.2', 'IRRF sobre 13º salário', ir13.reducao > 0 ? 'c/ redutor Lei 15.270' : '', -ir13.valor, {}, 'd');
-    add('103', 'Aviso prévio não cumprido pelo empregado (art. 487, §2º)', '30 dias', -descontoAviso, {}, 'd');
-    add('101', 'Adiantamento de 13º salário (1ª parcela)', '', -num(e.adiantamento13), {}, 'd');
     add('—', 'Pensão alimentícia', '', -pensao, {}, 'd');
-    add('—', 'Adiantamentos / outros descontos', '', -num(e.outrosDescontos), {}, 'd');
-
+    // descontos não legais: compensação limitada a 1 remuneração (art. 477, §5º) e ao que sobra para pagar
     const proventos = sum(() => true);
+    const l480 = linhas.find((l) => l.desc.includes('art. 480'));
+    if (l480) linhas.splice(linhas.indexOf(l480), 1); // relançado abaixo, já dentro do limite
+    const jaDescontado = -r2(linhas.filter((l) => l.grupo === 'd').reduce((s, l) => s + l.valor, 0));
+    const comp = [
+      { cod: '103', desc: 'Aviso prévio não cumprido pelo empregado (art. 487, §2º)', ref: '30 dias', v: descontoAviso, limitado: true },
+      { cod: '—', desc: 'Indenização ao empregador art. 480 (limite)', ref: l480 ? l480.ref : '', v: l480 ? -l480.valor : 0, limitado: true },
+      { cod: '—', desc: 'Adiantamentos / outros descontos', ref: '', v: num(e.outrosDescontos), limitado: true },
+      { cod: '101', desc: 'Adiantamento de 13º salário (1ª parcela)', ref: '', v: num(e.adiantamento13), limitado: false },
+    ];
+    let tetoComp = rem, disponivel = Math.max(0, r2(proventos - jaDescontado)), naoDescontado = 0, cortouTeto = 0;
+    for (const c of comp) {
+      let v = c.v;
+      if (c.limitado) { const lim = Math.min(v, tetoComp); cortouTeto += v - lim; v = lim; tetoComp -= v; }
+      const ok = Math.min(v, disponivel);
+      naoDescontado += c.v - ok;
+      disponivel -= ok;
+      add(c.cod, c.desc, c.ref, -ok, {}, 'd');
+    }
+    naoDescontado = r2(naoDescontado); cortouTeto = r2(cortouTeto);
+    if (cortouTeto > 0) avisos.push(`A compensação na rescisão é limitada a 1 remuneração (${fmtMoeda(rem)} — art. 477, §5º). Ficaram de fora ${fmtMoeda(cortouTeto)}.`);
+    if (naoDescontado - cortouTeto > 0.004) avisos.push(`Os descontos passariam do valor a receber. ${fmtMoeda(r2(naoDescontado - cortouTeto))} não foram descontados para o líquido não ficar negativo.`);
+    if (naoDescontado > 0) avisos.push('O que não foi descontado só pode ser cobrado do empregado por acordo ou ação própria.');
+
     const descontos = r2(linhas.filter((l) => l.grupo === 'd').reduce((s, l) => s + l.valor, 0));
-    let liquido = r2(proventos + descontos);
-    if (liquido < 0) avisos.push('Os descontos superam os proventos. O desconto na rescisão é limitado a 1 remuneração (art. 477, §5º).');
+    const liquido = r2(proventos + descontos);
 
     // ---------- FGTS ----------
-    const baseFgts = sum((l) => l.inc.fgts);
+    const baseFgts = base((l) => l.inc.fgts);
     const fgtsMes = r2(baseFgts * aliqFgts);
     const saldoFgts = num(e.saldoFgts);
     const baseMulta = r2(saldoFgts + fgtsMes);
-    let multa = 0;
+    let multa = 0, dom32 = 0;
     if (categoria === 'domestico') {
-      if (tipoEf.multa) avisos.push('Doméstico: a indenização de 40% é substituída pelo recolhimento mensal de 3,2% (LC 150/2015, art. 22). Nada a recolher de multa na rescisão.');
+      dom32 = r2(baseFgts * 0.032);
+      const destino = tipoEf.multa === 0.40 ? 'fica com a empregada(o)' : tipoEf.multa === 0.20 ? 'é dividido meio a meio' : 'volta para o empregador';
+      avisos.push(`Doméstico: não há multa de 40%. Recolha também ${fmtMoeda(dom32)} de indenização compensatória (3,2%) do mês; o saldo acumulado desses 3,2% ${destino} (LC 150/2015, art. 22).`);
     } else multa = r2(baseMulta * tipoEf.multa);
     const fgts = {
-      aliquota: aliqFgts, base: baseFgts, mes: fgtsMes, saldoInformado: saldoFgts, baseMulta, percMulta: tipoEf.multa, multa,
+      aliquota: aliqFgts, base: baseFgts, mes: fgtsMes, saldoInformado: saldoFgts, baseMulta, percMulta: categoria === 'domestico' ? 0 : tipoEf.multa, multa, domestico32: dom32,
       saque: tipoEf.saque, totalSaque: tipoEf.saque === 'não' ? 0 : r2((saldoFgts + fgtsMes) * (e.tipo === 'acordo' ? 0.8 : 1) + multa),
     };
 
     // ---------- seguro-desemprego ----------
     let seguro = null;
-    if (tipoEf.seguro && categoria !== 'domestico') {
+    if (tipoEf.seguro && categoria === 'domestico') {
+      const meses = num(e.mesesSeguro) || mesesCompletos(adm, saida);
+      const ok = meses >= 15; // 15 meses nos últimos 24 (LC 150/2015, art. 26; Res. CODEFAT 754/2015)
+      seguro = { parcela: tab.salarioMinimo, parcelas: ok ? 3 : 0, total: ok ? r2(tab.salarioMinimo * 3) : 0, carencia: 15, direito: ok, domestico: true };
+    } else if (tipoEf.seguro) {
       seguro = calcSeguroDesemprego({ mediaSalarios: num(e.mediaUltimos3) || rem, mesesTrabalhados: num(e.mesesSeguro) || mesesCompletos(adm, saida), solicitacao: e.solicitacaoSeguro }, tab);
     }
 

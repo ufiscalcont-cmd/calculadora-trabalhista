@@ -1,0 +1,22 @@
+[
+ {"id":1,"nome":"Sem justa causa, salário mínimo, 1 ano","e":{"tipo":"sem_justa_causa","admissao":"2025-03-02","saida":"2026-03-31","salario":1621,"feriasVencidas":1,"saldoFgts":1700}},
+ {"id":2,"nome":"Pedido de demissão com 8 meses, aviso cumprido (Súmula 261)","e":{"tipo":"pedido_demissao","aviso":"trabalhado","admissao":"2026-03-16","saida":"2026-11-20","salario":2200}},
+ {"id":3,"nome":"Término de experiência de 90 dias","e":{"tipo":"termino_contrato","admissao":"2026-08-03","saida":"2026-10-31","salario":1800}},
+ {"id":4,"nome":"Justa causa com 1 período vencido em dobro","e":{"tipo":"justa_causa","admissao":"2022-05-10","saida":"2026-09-15","salario":2600,"feriasVencidas":2,"saldoFgts":9000}},
+ {"id":5,"nome":"Pedido de demissão sem cumprir aviso + adiantamento","e":{"tipo":"pedido_demissao","aviso":"nao_cumprido","admissao":"2024-07-01","saida":"2026-07-10","salario":3000,"adiantamento13":0,"outrosDescontos":500}},
+ {"id":6,"nome":"Sem justa causa, 10 anos, periculosidade, médias, 2 vencidas (1 em dobro), 2 dependentes, 13º adiantado","e":{"tipo":"sem_justa_causa","admissao":"2016-04-05","saida":"2026-11-20","salario":4800,"risco":"periculosidade","mediaVariaveis":600,"feriasVencidas":2,"dependentesIR":2,"adiantamento13":2700,"saldoFgts":42000,"variaveisMes":350}},
+ {"id":7,"nome":"Aviso trabalhado com 7 anos (30 cumpridos + 21 indenizados)","e":{"tipo":"sem_justa_causa","aviso":"trabalhado","admissao":"2019-06-17","saida":"2026-10-30","salario":3200,"saldoFgts":18000}},
+ {"id":8,"nome":"Acordo 484-A, 4 anos, R$ 5.000","e":{"tipo":"acordo","admissao":"2022-02-01","saida":"2026-08-31","salario":5000,"feriasVencidas":1,"saldoFgts":21000}},
+ {"id":9,"nome":"Rescisão indireta, salário alto (teto INSS, IR 27,5%)","e":{"tipo":"rescisao_indireta","admissao":"2018-01-08","saida":"2026-06-12","salario":12000,"gratificacao":1500,"dependentesIR":1,"saldoFgts":95000}},
+ {"id":10,"nome":"Culpa recíproca","e":{"tipo":"culpa_reciproca","admissao":"2023-10-02","saida":"2026-05-22","salario":2400,"saldoFgts":7000}},
+ {"id":11,"nome":"Experiência rompida pelo empregador (art. 479)","e":{"tipo":"antecipada_empregador","admissao":"2026-09-01","saida":"2026-10-15","terminoContrato":"2026-11-29","salario":2000}},
+ {"id":12,"nome":"Experiência rompida pelo empregado com desconto (art. 480)","e":{"tipo":"antecipada_empregado","admissao":"2026-09-01","saida":"2026-10-15","terminoContrato":"2026-11-29","salario":2000,"descontarArt480":true}},
+ {"id":13,"nome":"Contrato a prazo com cláusula assecuratória (art. 481)","e":{"tipo":"antecipada_empregador","clausulaAssecuratoria":true,"aviso":"indenizado","admissao":"2025-11-03","saida":"2026-09-30","terminoContrato":"2027-05-02","salario":2500,"saldoFgts":2400}},
+ {"id":14,"nome":"Falecimento do empregado","e":{"tipo":"falecimento","admissao":"2020-03-02","saida":"2026-04-17","salario":2900,"feriasVencidas":1,"saldoFgts":15000}},
+ {"id":15,"nome":"Doméstica sem justa causa","e":{"tipo":"sem_justa_causa","categoria":"domestico","admissao":"2023-01-09","saida":"2026-11-13","salario":1621,"feriasVencidas":1,"saldoFgts":5000,"filhosSalarioFamilia":2}},
+ {"id":16,"nome":"Aprendiz, término do contrato","e":{"tipo":"termino_contrato","categoria":"aprendiz","admissao":"2024-11-04","saida":"2026-11-03","salario":1100,"feriasVencidas":1,"saldoFgts":560}},
+ {"id":17,"nome":"Dispensa em dezembro, projeção para 2027 + Lei 7.238 (data-base janeiro)","e":{"tipo":"sem_justa_causa","admissao":"2014-02-03","saida":"2026-12-09","salario":3800,"mesDataBase":1,"feriasVencidas":1,"adiantamento13":1900,"saldoFgts":38000}},
+ {"id":18,"nome":"20 faltas no período + insalubridade 40% sobre piso + multa 477","e":{"tipo":"sem_justa_causa","admissao":"2024-08-12","saida":"2026-11-04","salario":2100,"risco":"insal40","baseInsalubridade":"outro","baseInsalubridadeValor":1850,"faltasPeriodoAtual":20,"multa477":true,"saldoFgts":4200,"mesesPerdidos13":1}},
+ {"id":19,"nome":"Contrato de 10 dias (mesmo mês)","e":{"tipo":"sem_justa_causa","admissao":"2026-11-03","saida":"2026-11-12","salario":2000}},
+ {"id":20,"nome":"Admissão em 31/01, saída em 28/02 (mês curto)","e":{"tipo":"pedido_demissao","aviso":"dispensado","admissao":"2025-01-31","saida":"2026-02-28","salario":2500,"feriasVencidas":1,"pensao":300,"dependentesIR":1}}
+]
