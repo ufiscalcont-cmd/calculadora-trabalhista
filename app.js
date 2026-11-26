@@ -10,6 +10,11 @@
     set(k, v) { try { localStorage.setItem('ct:' + k, JSON.stringify(v)); } catch (_) { /* navegação privada */ } },
   };
 
+  /* ---------------- aviso de responsabilidade ---------------- */
+  const AVISO = 'Este cálculo é uma simulação de apoio e não tem valor oficial. A uFiscal não se responsabiliza por nenhum resultado obtido com esta ferramenta. O resultado final depende das informações inseridas por quem fez o cálculo, e o valor real pode ter diferenças, para mais ou para menos — por médias, convenção coletiva, faltas, adiantamentos, arredondamentos ou dados incompletos. O valor oficial é o do TRCT, do holerite ou da folha processada no eSocial. Confira tudo com o seu contador antes de pagar, receber ou homologar.';
+  const AVISO_CURTO = 'Simulação sem valor oficial. A uFiscal não se responsabiliza pelos resultados: eles dependem das informações inseridas e podem ter diferenças, para mais ou para menos.';
+  const avisoHtml = `<div class="aviso-resp"><b>Aviso importante.</b> ${AVISO}</div>`;
+
   /* ---------------- tabelas (editáveis) ---------------- */
   const clone = (o) => JSON.parse(JSON.stringify(o, (k, v) => (v === Infinity ? 'Infinity' : v)), (k, v) => (v === 'Infinity' ? Infinity : v));
   let TAB = (() => { const t = store.get('tabelas'); return t && t.ano ? clone(t) : clone(C.TABELAS_2026); })();
@@ -76,6 +81,8 @@
     ],
     ferias: [
       { sec: 'Férias' },
+      { n: 'empregado', l: 'Empregado (opcional)', t: 'text' },
+      { n: 'empresa', l: 'Empresa (opcional)', t: 'text' },
       { n: 'inicio', l: 'Início das férias', t: 'date' },
       { n: 'faltas', l: 'Faltas injustificadas no período aquisitivo', t: 'int', d: '0' },
       { n: 'diasGozo', l: 'Dias de gozo (em branco = todos)', t: 'int', h: 'Pode fracionar em até 3 períodos: um de 14+ dias e os demais de 5+ (art. 134, §1º).' },
@@ -93,6 +100,8 @@
     ],
     decimo: [
       { sec: '13º salário' },
+      { n: 'empregado', l: 'Empregado (opcional)', t: 'text' },
+      { n: 'empresa', l: 'Empresa (opcional)', t: 'text' },
       { n: 'ano', l: 'Ano', t: 'int', d: String(anoAtual) },
       { n: 'admissao', l: 'Data de admissão', t: 'date' },
       { n: 'mesesPerdidos', l: 'Meses com mais de 15 faltas', t: 'int', d: '0' },
@@ -107,6 +116,8 @@
     ],
     folha: [
       { sec: 'Competência e jornada' },
+      { n: 'empregado', l: 'Empregado (opcional)', t: 'text' },
+      { n: 'empresa', l: 'Empresa (opcional)', t: 'text' },
       { n: 'competencia', l: 'Competência', t: 'month', d: hoje.slice(0, 7) },
       { n: 'jornadaSemanal', l: 'Jornada semanal contratual', t: 'select', o: [['44', '44 horas (divisor 220)'], ['42', '42 horas (divisor 210)'], ['40', '40 horas (divisor 200)'], ['36', '36 horas (divisor 180)'], ['30', '30 horas (divisor 150)']], h: 'EC 141/2026: 42h a partir de dez/2026 e 40h a partir de dez/2027, sem reduzir salário.' },
       { n: 'divisor', l: 'Divisor próprio (opcional)', t: 'dec', h: 'Use se a convenção fixar outro divisor.' },
@@ -229,6 +240,27 @@
     nota(`Estimativa: ${meses} meses de depósitos (salário, 13º e 1/3 de férias), sem juros e atualização. Use o extrato da Caixa sempre que possível.`);
   }
 
+  /* ---------------- contador público de cálculos (Abacus) ---------------- */
+  // contador gratuito e sem cadastro; se o serviço falhar, o número simplesmente não aparece
+  const CONTADOR = 'https://abacus.jasoncameron.dev';
+  const CONT_CHAVE = 'ufiscal-calculadora-trabalhista/calculos';
+  let ultimaAssinatura = '';
+  function mostrarContador(n) {
+    const el = document.getElementById('contador');
+    if (!el || !(n > 0)) return;
+    el.innerHTML = `<b>${Number(n).toLocaleString('pt-BR')}</b> cálculos já feitos nesta calculadora`;
+    el.hidden = false;
+  }
+  function lerContador() {
+    fetch(`${CONTADOR}/get/${CONT_CHAVE}`).then((r) => (r.ok ? r.json() : null)).then((j) => j && mostrarContador(j.value)).catch(() => {});
+  }
+  function somarContador(nome, v) {
+    const assinatura = nome + JSON.stringify(v);
+    if (assinatura === ultimaAssinatura) return; // o mesmo cálculo repetido não conta de novo
+    ultimaAssinatura = assinatura;
+    fetch(`${CONTADOR}/hit/${CONT_CHAVE}`).then((r) => (r.ok ? r.json() : null)).then((j) => j && mostrarContador(j.value)).catch(() => {});
+  }
+
   /* ---------------- cálculo e saída ---------------- */
   const ultimo = {};
   function calcular(nome) {
@@ -257,7 +289,8 @@
         html = htmlFolha(v, r);
       }
       alvo.innerHTML = html;
-      alvo.querySelectorAll('[data-imprimir]').forEach((b) => b.addEventListener('click', () => imprimir(nome)));
+      somarContador(nome, v);
+      alvo.querySelectorAll('[data-pdf]').forEach((b) => b.addEventListener('click', () => salvarPdf(nome, b)));
       alvo.querySelectorAll('[data-copiar]').forEach((b) => b.addEventListener('click', () => copiar(nome, b)));
       if (window.innerWidth < 900) alvo.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (err) {
@@ -267,7 +300,7 @@
 
   const dest = (rot, val, forte) => `<div class="dest${forte ? ' forte' : ''}"><span>${rot}</span><b>${val}</b></div>`;
   const incid = (x) => (x ? '✓' : '—');
-  const botoes = `<div class="row" style="margin-top:14px"><button class="btn" data-imprimir type="button">Imprimir / PDF</button><button class="btn ghost" data-copiar type="button">Copiar resumo</button></div>`;
+  const botoes = `${avisoHtml}<div class="row" style="margin-top:14px"><button class="btn pri" data-pdf type="button">Salvar PDF</button><button class="btn ghost" data-copiar type="button">Copiar resumo</button><span class="small" data-pdf-msg></span></div>`;
   const listaAvisos = (a) => (a && a.length ? `<ul class="avisos">${a.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '');
 
   function tabINSS(i, titulo) {
@@ -416,20 +449,121 @@
 
   /* ---------------- impressão e cópia ---------------- */
   const TITULOS = { rescisao: 'Demonstrativo de cálculo rescisório', ferias: 'Demonstrativo de férias', decimo: 'Demonstrativo de 13º salário', folha: 'Demonstrativo de folha mensal' };
-  function imprimir(nome) {
+  const pctBR = (x) => (x * 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + '%';
+  const slug = (x) => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const linhasVerbas = (linhas, inc) => linhas.map((l) => ({
+    desconto: l.grupo === 'd',
+    celulas: inc
+      ? [l.desc, l.ref || '', R(l.valor), ...(l.grupo === 'p' ? [l.inc.inss ? 'sim' : '—', l.inc.ir ? 'sim' : '—', l.inc.fgts ? 'sim' : '—'] : ['', '', ''])]
+      : [l.desc, [l.ref, typeof l.inc === 'string' ? l.inc : ''].filter(Boolean).join(' · '), R(l.valor)],
+  }));
+  const irLinhas = (ir) => [
+    ['Rendimentos tributáveis', R(ir.rendimentos)],
+    [ir.metodo === 'simplificado' ? 'Desconto simplificado (mais vantajoso)' : 'Deduções legais (INSS, dependentes, pensão)', R(-ir.deducao)],
+    ['Base de cálculo', R(ir.base)],
+    [`Imposto pela tabela (${pctBR(ir.aliq)} − ${R(ir.deduzir)})`, R(ir.impostoTabela)],
+    ['Redução Lei 15.270/2025', R(-ir.reducao)],
+    ...(ir.dispensado ? [['Retenção dispensada (até R$ 10 — Lei 9.430/96, art. 67)', R(-ir.dispensado)]] : []),
+    ['IRRF', R(ir.valor)],
+  ];
+
+  function modeloPdf(nome) {
     const { v, r } = ultimo[nome];
-    const res = $(`#r-${nome} .card table`).outerHTML;
-    const meta = [];
-    if (v.empresa) meta.push(`<div><b>Empresa:</b> ${esc(v.empresa)}</div>`);
-    if (v.empregado) meta.push(`<div><b>Empregado:</b> ${esc(v.empregado)}</div>`);
+    const agora = new Date();
+    const emitido = `${agora.toLocaleDateString('pt-BR')} às ${agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+    const ident = [];
+    if (v.empresa) ident.push(['Empresa', v.empresa]);
+    if (v.empregado) ident.push(['Empregado', v.empregado]);
+    const base = {
+      titulo: TITULOS[nome], subtitulo: `Emitido em ${emitido} · tabelas de ${TAB.ano} · Calculadora Trabalhista uFiscal`,
+      aviso: AVISO, rodapeAviso: AVISO_CURTO,
+      arquivo: `${slug(TITULOS[nome].replace('Demonstrativo de ', ''))}${v.empregado ? '-' + slug(v.empregado) : ''}-${agora.toISOString().slice(0, 10)}.pdf`,
+    };
     if (nome === 'rescisao') {
-      meta.push(`<div><b>Motivo:</b> ${esc(r.tipo)}</div>`, `<div><b>Admissão:</b> ${r.adm} · <b>Saída:</b> ${r.saida}</div>`, `<div><b>Projeção do aviso:</b> ${r.projecao}</div>`, `<div><b>Prazo de pagamento:</b> ${r.prazoPagamento}</div>`, `<div><b>FGTS do mês:</b> ${R(r.fgts.mes)} · <b>Multa:</b> ${R(r.fgts.multa)}</div>`);
+      const s = r.seguro;
+      return {
+        ...base,
+        meta: [...ident, ['Motivo', r.tipo], ['Categoria', ({ normal: 'Empregado urbano', rural: 'Empregado rural', aprendiz: 'Aprendiz', domestico: 'Empregado doméstico' })[v.categoria] || 'Empregado urbano'],
+          ['Admissão', r.adm], ['Saída', r.saida], ['Tempo de serviço', r.tempoServico],
+          ['Aviso prévio', r.aviso.diasDevidos ? `${r.aviso.diasDevidos} dias${r.aviso.diasIndenizados ? ` (${r.aviso.diasIndenizados.toLocaleString('pt-BR')} indenizados)` : r.aviso.desconto ? ' (descontado)' : r.aviso.diasTrabalhados ? ' (cumprido)' : ''}` : 'não se aplica'],
+          ['Projeção do aviso', r.projecao], ['Prazo de pagamento', r.prazoPagamento], ['Remuneração considerada', R(r.remuneracao.rem)]],
+        destaques: [['Líquido a receber', R(r.liquido)], ['Total bruto', R(r.proventos)], ['FGTS do mês (depositar)', R(r.fgts.mes)],
+          r.fgts.domestico32 ? ['Indenização 3,2% do mês', R(r.fgts.domestico32)] : r.fgts.percMulta ? [`Multa FGTS ${Math.round(r.fgts.percMulta * 100)}%`, R(r.fgts.multa)] : ['Multa do FGTS', 'não há'],
+          ...(r.fgts.saque !== 'não' && r.fgts.saldoInformado ? [[`Saque FGTS (${r.fgts.saque})`, R(r.fgts.totalSaque)]] : []),
+          ...(s ? [['Seguro-desemprego', s.direito ? `${s.parcelas}× ${R(s.parcela)}` : 'sem carência']] : [])],
+        colunas: ['Verba', 'Referência', 'Valor', 'INSS', 'IRRF', 'FGTS'], colValor: 2,
+        alinhar: { 2: 'right', 3: 'center', 4: 'center', 5: 'center' }, larguras: { 0: 66, 2: 28, 3: 13, 4: 13, 5: 13 },
+        linhas: linhasVerbas(r.linhas, true),
+        totais: [['Total de proventos', R(r.proventos)], ['Total de descontos', R(r.descontos)], ['Líquido a receber', R(r.liquido)]],
+        extras: [
+          { titulo: 'FGTS', negritoUltima: true, linhas: [['Base do mês rescisório', R(r.fgts.base)], [`Depósito do mês (${pctBR(r.fgts.aliquota)})`, R(r.fgts.mes)], ['Saldo para fins rescisórios informado', R(r.fgts.saldoInformado)], ['Base da multa', R(r.fgts.baseMulta)], [`Multa ${Math.round(r.fgts.percMulta * 100)}%`, R(r.fgts.multa)]] },
+          ...(r.irrf.mes.rendimentos ? [{ titulo: 'IRRF sobre salário', negritoUltima: true, linhas: irLinhas(r.irrf.mes) }] : []),
+          ...(r.irrf.decimo.rendimentos ? [{ titulo: 'IRRF sobre 13º salário (tributação exclusiva)', negritoUltima: true, linhas: irLinhas(r.irrf.decimo) }] : []),
+        ],
+        observacoes: [...r.avisos, ...(s ? [`Seguro-desemprego estimado: ${s.parcelas} parcela(s) de ${R(s.parcela)}. O valor oficial é definido pelo Ministério do Trabalho no pedido.`] : [])],
+        assinaturas: ['Empregador', 'Empregado'],
+      };
     }
-    $('#printArea').innerHTML = `<div class="cab"><img class="logo" src="assets/logo-ufiscal.png" alt="uFiscal"><div style="text-align:right"><h1>${TITULOS[nome]}</h1><div>Emitido em ${br(dt(new Date().toISOString().slice(0, 10)))}</div></div></div>
-      <div class="meta">${meta.join('')}</div>${res}
-      ${nome === 'rescisao' ? '<div class="ass"><div>Empregador</div><div>Empregado</div></div>' : ''}
-      <div class="rod">Cálculo de conferência gerado pela Calculadora Trabalhista uFiscal com tabelas de ${TAB.ano}. Não substitui o TRCT oficial. uFiscal · Contabilidade · Assessoria Tributária · Consultoria Contábil · (75) 99942-8001 · ufiscal.cont@gmail.com · www.ufiscal.com.br</div>`;
-    try { window.print(); } catch (_) { /* impressão bloqueada neste ambiente */ }
+    if (nome === 'ferias') {
+      return {
+        ...base,
+        meta: [...ident, ['Remuneração considerada', R(r.rem)], ['Dias de direito', `${r.direito}`], ['Dias de gozo', `${r.diasGozo}`], ['Abono pecuniário', r.diasAbono ? `${r.diasAbono} dias` : 'não'],
+          ...(r.pagamento ? [['Pagamento até', r.pagamento], ['Retorno ao trabalho', r.retorno]] : [])],
+        destaques: [['Líquido das férias', R(r.liquido)], ['Total bruto', R(r.proventos)], ['INSS', R(r.inss.valor)], ['FGTS (depositar)', R(r.fgts)]],
+        colunas: ['Verba', 'Referência / incidência', 'Valor'], colValor: 2, alinhar: { 2: 'right' }, larguras: { 2: 32 },
+        linhas: linhasVerbas(r.linhas, false),
+        totais: [['Total de proventos', R(r.proventos)], ['Total de descontos', R(r.descontos)], ['Líquido', R(r.liquido)]],
+        extras: r.irrf.rendimentos ? [{ titulo: 'IRRF sobre as férias (em separado do salário do mês)', negritoUltima: true, linhas: irLinhas(r.irrf) }] : [],
+        observacoes: [...r.avisos, 'Abono pecuniário e seu 1/3 não têm INSS nem FGTS. O abono é isento de IRRF; o 1/3 sobre o abono entra no IRRF (Solução de Consulta COSIT 209/2021).'],
+        assinaturas: v.empregado ? ['Empregador', 'Empregado'] : [],
+      };
+    }
+    if (nome === 'decimo') {
+      const linhas = [
+        { celulas: ['13º salário', `${r.avos}/12 de ${R(r.rem)}`, R(r.total)] },
+        { desconto: true, celulas: ['(−) 1ª parcela já paga', `até ${r.prazos.primeira}`, R(-r.primeira)] },
+        { desconto: true, celulas: ['(−) INSS', '', R(-r.inss.valor)] },
+        { desconto: true, celulas: ['(−) IRRF', r.irrf.reducao ? 'c/ redutor Lei 15.270' : '', R(-r.irrf.valor)] },
+        ...(num(v.pensao13) ? [{ desconto: true, celulas: ['(−) Pensão alimentícia', '', R(-num(v.pensao13))] }] : []),
+      ];
+      return {
+        ...base,
+        meta: [...ident, ['Ano', String(v.ano || TAB.ano)], ['Avos', `${r.avos}/12`], ['Remuneração considerada', R(r.rem)]],
+        destaques: [['Total líquido', R(r.liquidoTotal)], [`1ª parcela (até ${r.prazos.primeira})`, R(r.primeira)], [`2ª parcela (até ${r.prazos.segunda})`, R(r.segunda)], ['FGTS total', R(r.fgts)]],
+        colunas: ['Item', 'Referência', 'Valor'], colValor: 2, alinhar: { 2: 'right' }, larguras: { 2: 32 },
+        linhas, totais: [['2ª parcela líquida', R(r.segunda)]],
+        extras: r.irrf.rendimentos ? [{ titulo: 'IRRF sobre o 13º (tributação exclusiva)', negritoUltima: true, linhas: irLinhas(r.irrf) }] : [],
+        observacoes: [`FGTS: ${R(r.fgts1)} na competência da 1ª parcela e ${R(r.fgts2)} na da 2ª. INSS e IRRF incidem só na 2ª parcela, sobre o valor total.`],
+        assinaturas: [],
+      };
+    }
+    const c = r.custo;
+    return {
+      ...base,
+      meta: [...ident, ['Competência', v.competencia ? v.competencia.split('-').reverse().join('/') : ''], ['Divisor', String(r.divisor)], ['Valor da hora', R(r.hora)], ['DSR', `${r.dias.uteis} dias úteis / ${r.dias.repouso} de repouso`]],
+      destaques: [['Salário líquido', R(r.liquido)], ['Salário bruto', R(r.bruto)], ['FGTS do mês', R(r.fgts)], ['Custo mensal estimado', R(c.total)]],
+      colunas: ['Verba', 'Referência', 'Valor'], colValor: 2, alinhar: { 2: 'right' }, larguras: { 2: 32 },
+      linhas: linhasVerbas(r.linhas, false),
+      totais: [['Total de proventos', R(r.proventos)], ['Total de descontos', R(r.descontos)], ['Líquido', R(r.liquido)]],
+      extras: [{ titulo: `Custo para a empresa — ${c.regime}`, negritoUltima: true, linhas: [['Remuneração bruta', R(r.bruto)], [`Contribuição patronal (${pctBR(c.aliqPatronal)})`, R(c.encargoMes)], ['FGTS', R(c.fgts)],
+        ...(c.indenizacaoDomestico ? [['Indenização compensatória doméstico (3,2%)', R(c.indenizacaoDomestico)]] : []),
+        ['Provisão de 13º (1/12)', R(c.prov13)], ['Provisão de férias + 1/3 (1/12)', R(c.provFerias)], ['Encargos sobre as provisões', R(c.encProv)], ['Custo mensal', R(c.total)]] }],
+      observacoes: c.vtObs ? [`Vale-transporte: a empresa ainda arca com ${R(c.vtObs)} por mês além do desconto.`] : [],
+      assinaturas: [],
+    };
+  }
+
+  async function salvarPdf(nome, btn) {
+    const msg = btn.parentElement.querySelector('[data-pdf-msg]');
+    const txt = btn.textContent;
+    btn.disabled = true; btn.textContent = 'Gerando PDF…';
+    try {
+      await window.UfPDF.salvar(modeloPdf(nome));
+      if (msg) msg.textContent = 'PDF gerado.';
+    } catch (err) {
+      if (msg) msg.textContent = 'Não foi possível baixar o PDF aqui. Abra a calculadora pelo site para salvar.';
+      console.warn(err);
+    } finally { btn.disabled = false; btn.textContent = txt; }
   }
 
   function copiar(nome, btn) {
@@ -442,7 +576,7 @@
     } else {
       txt = [`*${TITULOS[nome]}*`, ...r.linhas.map((l) => `${l.desc}${l.ref ? ` (${l.ref})` : ''}: ${R(l.valor)}`), `*Líquido: ${R(r.liquido)}*`];
     }
-    txt.push('', 'Calculado com a Calculadora Trabalhista uFiscal');
+    txt.push('', 'Calculado com a Calculadora Trabalhista uFiscal', `_${AVISO_CURTO}_`);
     const s = txt.join('\n');
     const ok = () => { btn.textContent = 'Copiado!'; setTimeout(() => (btn.textContent = 'Copiar resumo'), 1800); };
     if (navigator.clipboard) navigator.clipboard.writeText(s).then(ok, () => fallback(s, ok)); else fallback(s, ok);
@@ -513,6 +647,7 @@
 
   ['rescisao', 'ferias', 'decimo', 'folha'].forEach(montarForm);
   montarTabelas();
+  lerContador();
   const h = location.hash.slice(1);
   if (['rescisao', 'ferias', 'decimo', 'folha', 'tabelas'].includes(h)) abrir(h);
 })();

@@ -27,6 +27,14 @@ dispensa sem justa causa, pedido de demissão, justa causa, acordo (art. 484-A),
 
 **Tabelas 2026** — editáveis na própria tela, para atualizar quando sair portaria nova.
 
+**PDF em papel timbrado** — cada resultado pode ser salvo em PDF com cabeçalho e rodapé da uFiscal, dados do cálculo, tabela de verbas com incidências, memória de FGTS/IRRF, observações, linhas de assinatura e o aviso de responsabilidade.
+
+**Contador de cálculos** — o topo da página mostra quantos cálculos já foram feitos, usando o contador público e gratuito [Abacus](https://abacus.jasoncameron.dev) (chave `ufiscal-calculadora-trabalhista/calculos`). Repetir o mesmo cálculo não soma de novo. Se o serviço estiver fora do ar, o contador some e a calculadora segue normal.
+
+## Aviso de responsabilidade
+
+Simulação sem valor oficial. A uFiscal não se responsabiliza por nenhum resultado obtido com esta ferramenta. O resultado final depende das informações inseridas por quem fez o cálculo, e o valor real pode ter diferenças, para mais ou para menos. O valor oficial é o do TRCT, do holerite ou da folha processada no eSocial. O aviso aparece na página, em cada resultado e em todo PDF gerado.
+
 ## Tabelas e fontes
 
 | Item | Valor 2026 | Fonte |
@@ -66,7 +74,9 @@ Fora do escopo: correção e juros de ações trabalhistas, estabilidades, cláu
 
 ```
 index.html        interface
-app.js            formulários, resultados, impressão
+app.js            formulários, resultados, contador
+pdf.js            PDF em papel timbrado
+assets/vendor/    jsPDF 4.2.1 e jsPDF-AutoTable 5.0.8 (licença MIT)
 calc.js           motor de cálculo (funções puras, usável no Node)
 tests/            testes automatizados e 20 cenários de rescisão
 assets/           logo e ícone

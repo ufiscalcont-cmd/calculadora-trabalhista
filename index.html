@@ -89,22 +89,12 @@
   footer.site a{color:#fff;text-decoration:none}
   footer.site p{margin:4px 0}
   .small{font-size:12.5px}
-  #printArea{display:none}
-  @media print{
-    @page{size:A4;margin:14mm}
-    body{background:#fff}
-    body>*:not(#printArea){display:none!important}
-    #printArea{display:block!important;font:11.5px/1.45 Arial,sans-serif;color:#000}
-    #printArea .logo{height:40px;filter:invert(1)}
-    #printArea .cab{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #000;padding-bottom:8px;margin-bottom:10px}
-    #printArea h1{font-size:16px;margin:0}
-    #printArea table{margin:8px 0}
-    #printArea th,#printArea td{border-bottom:1px solid #999;padding:4px 5px;font-size:11px}
-    #printArea .meta{display:grid;grid-template-columns:1fr 1fr;gap:2px 20px;margin:6px 0 10px}
-    #printArea .ass{display:flex;gap:40px;margin-top:50px}
-    #printArea .ass div{flex:1;border-top:1px solid #000;padding-top:4px;text-align:center}
-    #printArea .rod{margin-top:24px;font-size:9.5px;color:#444;border-top:1px solid #999;padding-top:6px}
-  }
+  .hero p.contador{display:inline-block;margin:-6px 0 16px;padding:4px 12px;border:1px solid #333;border-radius:999px;font-size:13px;color:#ddd}
+  .hero p.contador b{color:#fff}
+  .hero p.contador[hidden]{display:none}
+  .aviso-resp{background:#f3f3f3;border-left:4px solid #000;border-radius:6px;padding:10px 12px;font-size:12.5px;line-height:1.45;color:#222;margin-top:14px}
+  .faixa-aviso{background:#f3f3f3;border-bottom:1px solid var(--line)}
+  .faixa-aviso p{max-width:1200px;margin:0 auto;padding:9px 14px;font-size:12.5px;color:#333}
 </style>
 </head>
 <body>
@@ -116,6 +106,7 @@
   <div class="hero"><div>
     <h1>Calculadora Trabalhista</h1>
     <p>Rescisão, férias, 13º, horas extras e folha com as tabelas de 2026: INSS, IRRF com o redutor da Lei 15.270/2025, FGTS, salário-família, seguro-desemprego e o divisor da EC 141/2026.</p>
+    <p id="contador" class="contador" hidden></p>
     <div class="abas" role="tablist">
       <button role="tab" data-aba="rescisao" aria-selected="true">Rescisão</button>
       <button role="tab" data-aba="ferias" aria-selected="false">Férias</button>
@@ -126,6 +117,7 @@
   </div></div>
 </header>
 
+<div class="faixa-aviso"><p><b>Simulação sem valor oficial.</b> A uFiscal não se responsabiliza pelos resultados desta ferramenta. O resultado final depende das informações inseridas e pode ter diferenças, para mais ou para menos.</p></div>
 <main>
   <section class="painel ativo" id="p-rescisao">
     <div class="layout">
@@ -184,11 +176,13 @@
 <footer class="site"><div class="in">
   <div><img src="assets/logo-ufiscal.png" alt="uFiscal"><p style="margin-top:10px">Contabilidade · Assessoria Tributária · Consultoria Contábil</p><p>Paripiranga/BA · atendendo Bahia e Sergipe</p></div>
   <div><p><b style="color:#fff">Contato</b></p><p>WhatsApp: <a href="https://wa.me/5575999428001">(75) 99942-8001</a></p><p>E-mail: ufiscal.cont@gmail.com</p><p>Instagram: <a href="https://instagram.com/ufiscal.cont">@ufiscal.cont</a></p><p><a href="https://www.ufiscal.com.br">www.ufiscal.com.br</a></p></div>
-  <div><p class="small">Os dados digitados ficam só no seu navegador.<br>Ferramenta de apoio — não substitui orientação profissional.</p></div>
+  <div><p class="small">Os dados digitados ficam só no seu navegador.<br>Simulação sem valor oficial: a uFiscal não se responsabiliza pelos resultados, que dependem das informações inseridas e podem ter diferenças, para mais ou para menos.</p></div>
 </div></footer>
-<div id="printArea"></div>
 
+<script src="assets/vendor/jspdf.umd.min.js"></script>
+<script src="assets/vendor/jspdf.plugin.autotable.min.js"></script>
 <script src="calc.js"></script>
+<script src="pdf.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
