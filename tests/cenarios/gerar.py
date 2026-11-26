@@ -4,8 +4,8 @@ import json, random, sys
 from datetime import date, timedelta
 import oraculo
 
-N = int(sys.argv[1]) if len(sys.argv) > 1 else 1000
-SEED = int(sys.argv[2]) if len(sys.argv) > 2 else 2026
+N = int(sys.argv[1]) if len(sys.argv) > 1 and __name__ == '__main__' else 1000
+SEED = int(sys.argv[2]) if len(sys.argv) > 2 and __name__ == '__main__' else 2026
 rnd = random.Random(SEED)
 TIPOS = list(oraculo.REG)
 iso = lambda d: d.isoformat()
@@ -64,11 +64,15 @@ def cenario(i):
     if rnd.random() < .1: e['dsrPerdidosMes'] = rnd.randint(1, 2)
     return e
 
-cen, esp = [], {}
-for i in range(1, N + 1):
-    e = cenario(i)
-    cen.append({'id': i, 'e': e})
-    esp[str(i)] = oraculo.rescisao(e)
-json.dump(cen, open(f'aleatorios.json', 'w'))
-json.dump(esp, open(f'aleatorios-esperado.json', 'w'))
-print(f'{N} cenários gerados (semente {SEED})')
+def main():
+    cen, esp = [], {}
+    for i in range(1, N + 1):
+        e = cenario(i)
+        cen.append({'id': i, 'e': e})
+        esp[str(i)] = oraculo.rescisao(e)
+    json.dump(cen, open('aleatorios.json', 'w'))
+    json.dump(esp, open('aleatorios-esperado.json', 'w'))
+    print(f'{N} cenários gerados (semente {SEED})')
+
+if __name__ == '__main__':
+    main()

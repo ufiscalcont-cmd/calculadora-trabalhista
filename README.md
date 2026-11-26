@@ -37,7 +37,7 @@ dispensa sem justa causa, pedido de demissão, justa causa, acordo (art. 484-A),
 | Redução do IRRF | Zera até R$ 5.000; entre 5.000,01 e 7.350: 978,62 − 0,133145 × rendimentos; vale também para o 13º | Lei 15.270/2025 |
 | Dependente / simplificado | R$ 189,59 / R$ 607,20 | RFB |
 | Salário-família | R$ 67,54 por filho, remuneração até R$ 1.980,38 | Portaria Interministerial MPS/MF 13/2026 |
-| Seguro-desemprego | até 2.222,17 × 0,8; até 3.703,99: excedente × 0,5 + 1.777,74; teto 2.518,65; piso 1.621,00 | MTE, vigência 11/01/2026 |
+| Seguro-desemprego | até 2.222,17 × 0,8; até 3.703,99: excedente × 0,5 + 1.777,74; teto 2.518,65; piso 1.621,00; centavos arredondados para cima | MTE, vigência 11/01/2026; Lei 7.998/90, art. 4º, §4º |
 | Jornada | 42h a partir de dez/2026 e 40h a partir de dez/2027 | EC 141/2026 |
 
 ## Critérios adotados
@@ -56,6 +56,9 @@ dispensa sem justa causa, pedido de demissão, justa causa, acordo (art. 484-A),
 - Alertas para experiência acima de 90 dias e contrato a prazo acima de 2 anos (art. 445).
 - Ordem dos descontos: INSS e IRRF, faltas, pensão alimentícia (limitada ao que sobra), e só depois as compensações (aviso não cumprido, art. 480, outros descontos, adiantamento do 13º).
 - Faltas mais DSR perdidos no mês da saída nunca passam dos dias de saldo.
+- Férias: o abono pecuniário é isento de IRRF (AD PGFN 6/2006), mas o 1/3 sobre o abono é tributável (Solução de Consulta COSIT 209/2021).
+- IRRF de até R$ 10 no salário, nas férias e na rescisão não é retido (Lei 9.430/96, art. 67); no 13º, que é tributação exclusiva, é.
+- Seguro-desemprego: parcela com centavos é paga arredondada para o real inteiro de cima (Lei 7.998/90, art. 4º, §4º).
 
 Fora do escopo: correção e juros de ações trabalhistas, estabilidades, cláusulas específicas de convenções, PLR e médias calculadas mês a mês.
 
@@ -69,11 +72,20 @@ tests/            testes automatizados e 20 cenários de rescisão
 assets/           logo e ícone
 ```
 
-Testes: `npm test`
-- 45 testes unitários, incluindo 20 cenários de rescisão comentados;
-- 1.000 rescisões aleatórias (todos os motivos, categorias, datas de 1991 a 2026, salários de R$ 1.100 a R$ 40.000, faltas, pensão, descontos, art. 480, data-base etc.) conferidas verba a verba com um cálculo independente em Python (`tests/cenarios/oraculo.py`) e com regras que precisam valer sempre (líquido nunca negativo, avos até 12, INSS até o teto, compensação até 1 remuneração).
+Testes: `npm test` — mais de 11 mil verificações:
+- **74 testes unitários e de casos reais**, incluindo os 5 exemplos oficiais da Receita Federal para o IRRF 2026 (João, José, Maria, Rita, Vera), exemplos de Domínio, Senior e Alterdata, e casos publicados de 13º, férias, seguro-desemprego e rescisão (`tests/casos-reais.test.js`, com a fonte de cada um);
+- **20 cenários de rescisão comentados** (`tests/cenarios.test.js`);
+- **1.000 rescisões aleatórias** e **10.000 testes em massa** (7.000 rescisões, 1.000 férias, 1.000 13º e 1.000 folhas) conferidos valor a valor com um cálculo independente em Python (`tests/cenarios/oraculo.py`) e com regras que precisam valer sempre (líquido nunca negativo, avos até 12, INSS até o teto, compensação até 1 remuneração).
 
-Para gerar outro lote: `cd tests/cenarios && python3 gerar.py 1000 <semente>` e depois `node comparar-aleatorios.js`.
+A bateria foi validada com testes de mutação: 8 erros plantados de propósito no motor (alíquota do INSS, regra dos 15 dias, aviso proporcional, IRRF do abono, DSR, hora noturna, redutor do IR, base da multa do FGTS) foram todos detectados.
+
+Para gerar outros lotes: `npm run gerar` (ou `python3 gerar_massa.py <semente>` dentro de `tests/cenarios`).
+
+### Diferenças conhecidas em relação a outras calculadoras
+- **INSS por faixas × "parcela a deduzir":** a calculadora soma as faixas e arredonda no fim, como manda a Portaria. Sites que usam o atalho "salário × alíquota − parcela a deduzir" (com a parcela já arredondada) podem dar 1 centavo a menos (ex.: R$ 155,68 × R$ 155,69 para R$ 2.000).
+- **Meio centavo no IRRF:** a calculadora arredonda; alguns sistemas truncam (ex.: R$ 537,17 × R$ 537,16). Não há norma da Receita que fixe um dos dois.
+- **Saldo de salário:** mês comercial de 30 dias para o mensalista. Há quem divida pelos dias do mês (31, 28…).
+- **Multa do FGTS:** inclui o depósito do mês rescisório, do aviso indenizado e do 13º (Lei 8.036/90, art. 18, §1º). Exemplos que aplicam 40% só sobre o saldo do extrato dão valor menor.
 
 > Ferramenta de apoio. Confira com o seu contador antes de pagar ou homologar.
 > **uFiscal** · Contabilidade · Assessoria Tributária · Consultoria Contábil · Paripiranga/BA · (75) 99942-8001 · ufiscal.cont@gmail.com · [www.ufiscal.com.br](https://www.ufiscal.com.br)

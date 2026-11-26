@@ -172,10 +172,11 @@ test('Adicional noturno com hora reduzida', () => {
 
 test('Seguro-desemprego 2026', () => {
   const s = C.calcSeguroDesemprego({ mediaSalarios: 3000, mesesTrabalhados: 30, solicitacao: 1 });
-  eq(s.parcela, 2166.66, 'parcela');
+  eq(s.calculada, 2166.66, 'parcela calculada');
+  eq(s.parcela, 2167, 'parcela paga arredondada para cima (Lei 7.998, art. 4º, §4º)');
   assert.equal(s.parcelas, 5);
   eq(C.calcSeguroDesemprego({ mediaSalarios: 1700, mesesTrabalhados: 12 }).parcela, 1621, 'piso');
-  eq(C.calcSeguroDesemprego({ mediaSalarios: 9000, mesesTrabalhados: 12 }).parcela, 2518.65, 'teto');
+  eq(C.calcSeguroDesemprego({ mediaSalarios: 9000, mesesTrabalhados: 12 }).parcela, 2519, 'teto pago');
   assert.equal(C.calcSeguroDesemprego({ mediaSalarios: 2000, mesesTrabalhados: 10, solicitacao: 1 }).parcelas, 0);
   assert.equal(C.calcSeguroDesemprego({ mediaSalarios: 2000, mesesTrabalhados: 10, solicitacao: 2 }).parcelas, 3);
 });

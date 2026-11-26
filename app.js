@@ -282,6 +282,7 @@
       <tr><td>Base de cálculo</td><td class="v">${R(ir.base)}</td></tr>
       <tr><td>Imposto pela tabela (${(ir.aliq * 100).toLocaleString('pt-BR')}% − ${R(ir.deduzir)})</td><td class="v">${R(ir.impostoTabela)}</td></tr>
       <tr><td>Redução Lei 15.270/2025</td><td class="v">-${R(ir.reducao)}</td></tr>
+      ${ir.dispensado ? `<tr><td>Retenção dispensada (até R$ 10 — Lei 9.430/96, art. 67)</td><td class="v">-${R(ir.dispensado)}</td></tr>` : ''}
       <tr class="tot"><td>IRRF</td><td class="v">${R(ir.valor)}</td></tr></table>`;
   }
 
@@ -322,7 +323,7 @@
         <tr><td>Saldo para fins rescisórios informado</td><td class="v">${R(r.fgts.saldoInformado)}</td></tr>
         <tr><td>Base da multa</td><td class="v">${R(r.fgts.baseMulta)}</td></tr>
         <tr class="tot"><td>Multa ${Math.round(r.fgts.percMulta * 100)}% (recolher por GRRF/FGTS Digital)</td><td class="v">${R(r.fgts.multa)}</td></tr></table></details>
-      ${s ? `<details><summary>Seguro-desemprego</summary><p>Parcela estimada ${R(s.parcela)} · ${s.parcelas} parcela(s) · total ${R(s.total)}. Carência: ${s.carencia} meses${s.domestico ? ' nos últimos 24 (doméstico, LC 150/2015)' : ''}. O valor oficial é definido pelo MTE no pedido.</p></details>` : ''}
+      ${s ? `<details><summary>Seguro-desemprego</summary><p>Parcela estimada ${R(s.parcela)}${s.calculada && s.calculada !== s.parcela ? ` (calculada ${R(s.calculada)}, paga arredondada para cima — Lei 7.998/90, art. 4º, §4º)` : ''} · ${s.parcelas} parcela(s) · total ${R(s.total)}. Carência: ${s.carencia} meses${s.domestico ? ' nos últimos 24 (doméstico, LC 150/2015)' : ''}. O valor oficial é definido pelo MTE no pedido.</p></details>` : ''}
     </div>`;
   }
 
@@ -346,7 +347,7 @@
       ${listaAvisos(r.avisos)}${botoes}
     </div>
     <div class="card memoria"><h2>Memória de cálculo</h2>
-      <p>INSS sobre férias + 1/3 (${R(r.inss.base)}). Abono pecuniário e seu 1/3 são isentos de INSS, IRRF e FGTS. O IRRF das férias é calculado em separado do salário do mês.</p>
+      <p>INSS sobre férias + 1/3 (${R(r.inss.base)}). Abono pecuniário e seu 1/3 não têm INSS nem FGTS. O abono é isento de IRRF, mas o 1/3 sobre o abono entra no IRRF (Solução de Consulta COSIT 209/2021). O IRRF das férias é calculado em separado do salário do mês.</p>
       <details><summary>IRRF</summary>${tabIR(r.irrf, 'Sobre as férias')}</details>
     </div>`;
   }

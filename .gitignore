@@ -1,1 +1,3 @@
 tests/cenarios/falhas.json
+tests/cenarios/falhas-massa.json
+__pycache__/

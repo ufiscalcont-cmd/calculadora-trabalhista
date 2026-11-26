@@ -20,7 +20,11 @@ def inss(b):
         a = lim
     return r(t)
 
-def ir(rend, ded_legal, simpl=True):
+def ir(rend, ded_legal, simpl=True, exclusiva=False):
+    v = _ir(rend, ded_legal, simpl)
+    return 0 if (not exclusiva and 0 < v <= 10) else v
+
+def _ir(rend, ded_legal, simpl=True):
     best = None
     for ded in ([ded_legal, 607.20] if simpl else [ded_legal]):
         base = max(0, r(rend - ded))
@@ -166,7 +170,7 @@ def rescisao(e):
     prov0 = r(saldo + var + sf + aviso + d13 + d13a + fv_s + fp_s + fer_av + ind479 + l7238 + multa477)
     pens = min(e.get('pensao', 0), max(0, r(prov0 - vfal - im - i13)))
     irm = ir(bm, im + dep + pens)
-    ir13 = ir(b13, i13 + dep, simpl=False)
+    ir13 = ir(b13, i13 + dep, simpl=False, exclusiva=True)
     prov = r(saldo + var + sf + aviso + d13 + d13a + fv_s + fp_s + fer_av + ind479 + l7238 + multa477)
     legais = r(im + i13 + irm + ir13 + pens + vfal)
     # compensações: teto de 1 remuneração (art. 477, §5º) e o que sobra para pagar, nesta ordem
@@ -184,3 +188,98 @@ def rescisao(e):
                 ferVenc=fv_s, ferProp=fp_s, ferAviso=fer_av, ind479=ind479, ind480=ind480, l7238=l7238,
                 inssMes=im, inss13=i13, irMes=irm, ir13=ir13, proventos=prov, descontos=desc, liquido=r(prov - desc),
                 fgtsMes=fgm, multa=multa)
+
+
+# ======================= férias, 13º e folha (escritos do zero) =======================
+def _rem(e):
+    sal = e['salario']; rk = e.get('risco'); risco = 0
+    if rk == 'periculosidade': risco = r(sal * .3)
+    elif rk in ('insal10', 'insal20', 'insal40'):
+        b = sal if e.get('baseInsalubridade') == 'salario' else (e.get('baseInsalubridadeValor') if e.get('baseInsalubridade') == 'outro' and e.get('baseInsalubridadeValor') else SM)
+        risco = r(b * {'insal10': .1, 'insal20': .2, 'insal40': .4}[rk])
+    return sal, risco
+
+def ferias(e):
+    sal, risco = _rem(e)
+    rem = r(sal + risco + e.get('gratificacao', 0) + e.get('mediaVariaveis', 0))
+    direito = dias_fer(e.get('faltas', 0))
+    dab = direito // 3 if e.get('abono') else 0
+    goz = min(direito - dab, e['diasGozo']) if e.get('diasGozo') else direito - dab
+    v = r(rem / 30 * goz); t = r(v / 3)
+    dob = r(v + t) if e.get('dobra') else 0
+    ab = r(rem / 30 * dab); tab_ = r(ab / 3)
+    ad13 = r(rem / 2) if e.get('adiantar13') else 0
+    out = e.get('outrosRendimentosMes', 0)
+    i = r(inss(v + t + out) - inss(out)) if out > 0 else inss(v + t)
+    pens = e.get('pensao', 0)
+    irr = ir(v + t + dob + tab_, i + e.get('dependentesIR', 0) * 189.59 + pens)
+    prov = r(v + t + dob + ab + tab_ + ad13)
+    desc = r(i + irr + pens)
+    aliq = .02 if e.get('categoria') == 'aprendiz' else .08
+    return dict(proventos=prov, inss=i, irrf=irr, descontos=desc, liquido=r(prov - desc), fgts=r((v + t) * aliq), diasGozo=goz, diasAbono=dab)
+
+def decimo(e):
+    sal, risco = _rem(e)
+    rem = r(sal + risco + e.get('gratificacao', 0) + e.get('mediaVariaveis', 0))
+    ano = e['ano']
+    adm = p(e['admissao']) if e.get('admissao') else date(ano, 1, 1)
+    av = max(0, min(12, avos13(adm, date(ano, 12, 31), ano) - e.get('mesesPerdidos', 0)))
+    tot = r(rem * av / 12)
+    pri = e['primeiraPaga'] if e.get('primeiraPaga') not in (None, '') else r(tot / 2)
+    i = inss(tot)
+    irr = ir(tot, i + e.get('dependentesIR', 0) * 189.59 + e.get('pensao13', 0), simpl=False, exclusiva=True)
+    seg = r(tot - pri - i - irr - e.get('pensao13', 0))
+    aliq = .02 if e.get('categoria') == 'aprendiz' else .08
+    return dict(avos=av, total=tot, primeira=pri, inss=i, irrf=irr, segunda=seg, fgts=r(tot * aliq))
+
+ENC = {'simples': (0, False, False, 0, 0), 'simples_iv': (.2, True, False, 0, 0), 'normal': (.2, True, True, 0, 0),
+       'mei': (.03, False, False, 0, 0), 'domestico': (.08, False, False, .008, .032)}
+
+def folha(e):
+    sal, risco = _rem(e)
+    grat = e.get('gratificacao', 0)
+    div = e.get('divisor') or e.get('jornadaSemanal', 44) * 5
+    bh = r(sal + risco + grat); h = bh / div
+    rural = e.get('categoria') == 'rural'
+    pn = (e['pctNoturno'] if e.get('pctNoturno') not in (None, '') else (25 if rural else 20)) / 100
+    fict = e.get('horasNoturnas', 0) * (1 if rural else 60 / 52.5)
+    linhas = [sal, risco, grat]
+    var = 0
+    for hk, pk, pd in (('horasHe1', 'pctHe1', 50), ('horasHe2', 'pctHe2', 100)):
+        if e.get(hk):
+            pc = e.get(pk) if e.get(pk) not in (None, '') else pd
+            x = r(h * (1 + pc / 100) * e[hk]); var += x; linhas.append(x)
+    an = r(h * pn * fict)
+    if an: var += an; linhas.append(an)
+    if e.get('comissoes'): var += e['comissoes']; linhas.append(e['comissoes'])
+    y, m = map(int, e['competencia'].split('-'))
+    n = calendar.monthrange(y, m)[1]
+    dom = sum(1 for d in range(1, n + 1) if date(y, m, d).weekday() == 6)
+    sab = sum(1 for d in range(1, n + 1) if date(y, m, d).weekday() == 5)
+    rep_ = dom + e.get('feriados', 0) + (0 if e.get('sabadoUtil', True) else sab)
+    ut = n - rep_
+    if e.get('diasUteis'): ut = e['diasUteis']
+    if e.get('diasRepouso'): rep_ = e['diasRepouso']
+    dsr = r(var / ut * rep_) if var > 0 else 0
+    linhas.append(dsr)
+    d = bh / 30
+    for q in (e.get('faltas', 0), e.get('dsrPerdidos', 0)): linhas.append(r(-d * q))
+    linhas.append(r(-h * e.get('atrasosHoras', 0)))
+    bruto = r(sum(linhas))
+    sf = r(67.54 * e.get('filhosSalarioFamilia', 0)) if e.get('filhosSalarioFamilia') and bruto <= 1980.38 else 0
+    i = inss(bruto)
+    pens = e.get('pensao', 0)
+    irr = ir(bruto, i + e.get('dependentesIR', 0) * 189.59 + pens)
+    vt = r(min(sal * .06, e['valeTransporte'])) if e.get('valeTransporte') else 0
+    neg = [x for x in linhas if x < 0]
+    prov = r(sum(x for x in linhas if x > 0) + sf)
+    desc = r(-sum(neg) + i + irr + vt + pens + e.get('outrosDescontos', 0))
+    aliq = .02 if e.get('categoria') == 'aprendiz' else .08
+    fg = r(bruto * aliq)
+    cpp, rat, terc, gil, ind = ENC[e.get('regime', 'simples')]
+    al = cpp + (e.get('rat', 2) / 100 * e.get('fap', 1) if rat else 0) + (e.get('terceiros', 5.8) / 100 if terc else 0) + gil
+    enc = r(bruto * al); idm = r(bruto * ind) if ind else 0
+    p13 = r(bruto / 12); pf = r(bruto / 12 * 4 / 3)
+    ep = r((p13 + pf) * (al + aliq + ind))
+    return dict(bruto=bruto, inss=i, irrf=irr, proventos=prov, descontos=desc, liquido=r(prov - desc), fgts=fg,
+                custo=r(bruto + enc + fg + idm + p13 + pf + ep))

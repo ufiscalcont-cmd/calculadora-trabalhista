@@ -32,6 +32,7 @@
       dependente: 189.59,
       descontoSimplificado: 607.20,
       simplificadoNo13: false, // o desconto simplificado mensal não é aplicado na tributação exclusiva do 13º
+      dispensaAte: 10.00, // retenção ≤ R$ 10 dispensada para rendimentos que vão ao ajuste anual (Lei 9.430/96, art. 67)
       redutor: { limiteIsencao: 5000.00, reducaoMaxima: 312.89, limiteFaixa: 7350.00, a: 978.62, b: 0.133145 },
     },
     salarioFamilia: { cota: 67.54, limite: 1980.38 },
@@ -133,10 +134,16 @@
       const reducao = p.redutor === false ? 0 : reducaoLei15270(rend, t.valor, tab);
       const valor = Math.max(0, r2(t.valor - reducao));
       const cand = { metodo: o.metodo, deducao: o.deducao, base, aliq: t.aliq, deduzir: t.deduzir, impostoTabela: t.valor, reducao, valor };
-      if (!melhor || cand.valor < melhor.valor - 0.0001) melhor = cand;
+      // menor imposto; empate → maior dedução (como a Receita apresenta)
+      if (!melhor || cand.valor < melhor.valor - 0.0001 || (Math.abs(cand.valor - melhor.valor) < 0.0001 && cand.deducao > melhor.deducao)) melhor = cand;
     }
     melhor.rendimentos = r2(rend);
     melhor.deducoesLegais = dedLegais;
+    melhor.dispensado = 0;
+    if (!p.exclusiva && tab.irrf.dispensaAte && melhor.valor > 0 && melhor.valor <= tab.irrf.dispensaAte) {
+      melhor.dispensado = melhor.valor; // não retido (Lei 9.430/96, art. 67)
+      melhor.valor = 0;
+    }
     return melhor;
   }
 
@@ -153,14 +160,15 @@
     if (media <= S.faixa1) parcela = media * 0.8;
     else if (media <= S.faixa2) parcela = (media - S.faixa1) * 0.5 + S.fixo2;
     else parcela = S.teto;
-    parcela = r2(Math.min(S.teto, Math.max(S.piso, parcela)));
+    const calculada = r2(Math.min(S.teto, Math.max(S.piso, parcela)));
+    parcela = Math.ceil(calculada - 1e-9); // valor pago: unidade inteira imediatamente superior (Lei 7.998/90, art. 4º, §4º)
     const meses = num(p.mesesTrabalhados);
     const sol = Math.max(1, Math.floor(num(p.solicitacao, 1)));
     let qtd = 0, carencia;
     if (sol === 1) { carencia = 12; qtd = meses >= 24 ? 5 : meses >= 12 ? 4 : 0; }
     else if (sol === 2) { carencia = 9; qtd = meses >= 24 ? 5 : meses >= 12 ? 4 : meses >= 9 ? 3 : 0; }
     else { carencia = 6; qtd = meses >= 24 ? 5 : meses >= 12 ? 4 : meses >= 6 ? 3 : 0; }
-    return { parcela, parcelas: qtd, total: r2(parcela * qtd), carencia, direito: qtd > 0 };
+    return { parcela, calculada, parcelas: qtd, total: r2(parcela * qtd), carencia, direito: qtd > 0 };
   }
 
   /* ============================== AVOS E PRAZOS ============================== */
@@ -475,7 +483,7 @@
     const pensao = Math.min(pensaoInf, Math.max(0, r2(sum(() => true) - jaSaiu - inssMes.valor - inss13.valor)));
     if (pensao < pensaoInf) avisos.push(`A pensão informada (${fmtMoeda(pensaoInf)}) passa do valor disponível. Descontados ${fmtMoeda(pensao)}.`);
     const irMes = calcIRRF({ rendimentos: base((l) => l.inc.ir === 'm'), inss: inssMes.valor, dependentes: dep, pensao }, tab);
-    const ir13 = calcIRRF({ rendimentos: base((l) => l.inc.ir === 't'), inss: inss13.valor, dependentes: dep, simplificado: tab.irrf.simplificadoNo13 }, tab);
+    const ir13 = calcIRRF({ rendimentos: base((l) => l.inc.ir === 't'), inss: inss13.valor, dependentes: dep, simplificado: tab.irrf.simplificadoNo13, exclusiva: true }, tab);
     add('112.1', 'INSS sobre salário', pct(inssMes.aliqEfetiva), -inssMes.valor, {}, 'd');
     add('112.2', 'INSS sobre 13º salário', pct(inss13.aliqEfetiva), -inss13.valor, {}, 'd');
     add('114.1', 'IRRF sobre salário', irMes.reducao > 0 ? 'c/ redutor Lei 15.270' : '', -irMes.valor, {}, 'd');
@@ -573,13 +581,14 @@
     const inssTotal = calcINSS(baseInss + outros, tab);
     const inssOutros = calcINSS(outros, tab);
     const inss = r2(outros > 0 ? inssTotal.valor - inssOutros.valor : inssTotal.valor);
-    const ir = calcIRRF({ rendimentos: valor + terco + dobra, inss, dependentes: e.dependentesIR, pensao: e.pensao }, tab);
+    // o abono é isento (AD PGFN 6/2006), mas o 1/3 sobre o abono é tributável (SC COSIT 209/2021)
+    const ir = calcIRRF({ rendimentos: valor + terco + dobra + tercoAbono, inss, dependentes: e.dependentesIR, pensao: e.pensao }, tab);
     const linhas = [
       { desc: 'Férias gozadas', ref: `${diasGozo} dias`, valor: valor, grupo: 'p', inc: 'INSS, IRRF, FGTS' },
       { desc: '1/3 constitucional', ref: '', valor: terco, grupo: 'p', inc: 'INSS, IRRF, FGTS' },
       { desc: 'Dobra de férias (art. 137)', ref: '', valor: dobra, grupo: 'p', inc: 'IRRF' },
       { desc: 'Abono pecuniário (art. 143)', ref: `${diasAbono} dias`, valor: abono, grupo: 'p', inc: 'isento' },
-      { desc: '1/3 sobre abono pecuniário', ref: '', valor: tercoAbono, grupo: 'p', inc: 'isento' },
+      { desc: '1/3 sobre abono pecuniário', ref: '', valor: tercoAbono, grupo: 'p', inc: 'IRRF (SC COSIT 209/2021)' },
       { desc: 'Adiantamento 1ª parcela do 13º', ref: '50%', valor: adiant13, grupo: 'p', inc: 'sem incidência agora' },
       { desc: 'INSS', ref: outros > 0 ? 'parte das férias na competência' : pct(inssTotal.aliqEfetiva), valor: -inss, grupo: 'd' },
       { desc: 'IRRF (tributado em separado)', ref: ir.reducao > 0 ? 'c/ redutor Lei 15.270' : '', valor: -ir.valor, grupo: 'd' },
@@ -612,7 +621,7 @@
     const total = r2(rem * avos / 12);
     const primeira = e.primeiraPaga !== undefined && e.primeiraPaga !== '' ? num(e.primeiraPaga) : r2(total / 2);
     const inss = calcINSS(total, tab);
-    const ir = calcIRRF({ rendimentos: total, inss: inss.valor, dependentes: e.dependentesIR, pensao: e.pensao13, simplificado: tab.irrf.simplificadoNo13 }, tab);
+    const ir = calcIRRF({ rendimentos: total, inss: inss.valor, dependentes: e.dependentesIR, pensao: e.pensao13, simplificado: tab.irrf.simplificadoNo13, exclusiva: true }, tab);
     const segunda = r2(total - primeira - inss.valor - ir.valor - num(e.pensao13));
     const aliq = e.categoria === 'aprendiz' ? tab.fgts.aprendiz : tab.fgts.aliquota;
     return {
