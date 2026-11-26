@@ -4,7 +4,10 @@ from dateutil.relativedelta import relativedelta as rd
 from decimal import Decimal as D, ROUND_HALF_UP
 import calendar
 
-def r(x): return float(D(str(x)).quantize(D('0.01'), ROUND_HALF_UP)) if not isinstance(x, float) else float(D(repr(x)).quantize(D('0.01'), ROUND_HALF_UP))
+def r(x):
+    # arredonda a 6 casas antes (remove o ruído binário do float: valores reais têm denominador
+    # pequeno, então nunca ficam a menos de 1e-6 de meio centavo sem ser exatamente meio centavo)
+    return float(D(repr(round(float(x), 6))).quantize(D('0.01'), ROUND_HALF_UP))
 def p(s): y, m, d = map(int, s.split('-')); return date(y, m, d)
 SM = 1621.00
 INSS = [(1621.00, .075), (2902.84, .09), (4354.27, .12), (8475.55, .14)]
@@ -117,6 +120,8 @@ def rescisao(e):
     ds = 30 if (ini == i and saida.day == calendar.monthrange(saida.year, saida.month)[1]) else min(30, (saida - ini).days + 1)
     saldo = r(fixo / 30 * ds)
     var = e.get('variaveisMes', 0)
+    fal = min(ds, e.get('faltasMes', 0) + e.get('dsrPerdidosMes', 0))
+    vfal = r(fixo / 30 * fal) if fal else 0
     aviso = r(rem / 30 * ind)
     # 13
     a13s = a13p = 0
@@ -155,18 +160,25 @@ def rescisao(e):
     sf = 0
     if e.get('filhosSalarioFamilia') and fixo + var <= 1980.38: sf = r(67.54 * e['filhosSalarioFamilia'] * ds / 30)
     # tributos
-    bm = r(saldo + var); b13 = r(d13 + d13a)
+    bm = r(saldo + var - vfal); b13 = r(d13 + d13a)
     im, i13 = inss(bm), inss(b13)
     dep = e.get('dependentesIR', 0) * 189.59
-    pens = e.get('pensao', 0)
+    prov0 = r(saldo + var + sf + aviso + d13 + d13a + fv_s + fp_s + fer_av + ind479 + l7238 + multa477)
+    pens = min(e.get('pensao', 0), max(0, r(prov0 - vfal - im - i13)))
     irm = ir(bm, im + dep + pens)
     ir13 = ir(b13, i13 + dep, simpl=False)
     prov = r(saldo + var + sf + aviso + d13 + d13a + fv_s + fp_s + fer_av + ind479 + l7238 + multa477)
-    legais = r(im + i13 + irm + ir13 + pens)
-    compens = min(rem, desc_av + ind480 + e.get('outrosDescontos', 0))
-    desc = r(min(prov, legais + compens + e.get('adiantamento13', 0)))
+    legais = r(im + i13 + irm + ir13 + pens + vfal)
+    # compensações: teto de 1 remuneração (art. 477, §5º) e o que sobra para pagar, nesta ordem
+    teto, disp, ind480_ok, comp_ok = rem, max(0, r(prov - legais)), 0, 0
+    for nome, v in (('av', desc_av), ('480', ind480), ('out', e.get('outrosDescontos', 0)), ('13', e.get('adiantamento13', 0))):
+        if nome != '13': v = min(v, teto); teto -= v
+        v = min(v, disp); disp -= v; comp_ok += v
+        if nome == '480': ind480_ok = v
+    ind480 = r(ind480_ok)
+    desc = r(legais + comp_ok)
     aliq = .02 if e.get('categoria') == 'aprendiz' else .08
-    fgm = r((saldo + var + aviso + d13 + d13a) * aliq)
+    fgm = r((saldo + var - vfal + aviso + d13 + d13a) * aliq)
     multa = 0 if e.get('categoria') == 'domestico' else r((e.get('saldoFgts', 0) + fgm) * multa_p)
     return dict(diasAviso=dlei, projecao=proj.strftime('%d/%m/%Y'), saldo=saldo, aviso=aviso, d13=d13, d13a=d13a,
                 ferVenc=fv_s, ferProp=fp_s, ferAviso=fer_av, ind479=ind479, ind480=ind480, l7238=l7238,

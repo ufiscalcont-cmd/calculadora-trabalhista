@@ -54,6 +54,8 @@ dispensa sem justa causa, pedido de demissão, justa causa, acordo (art. 484-A),
 - Projeção do aviso que alcança a data-base: alerta para usar o salário reajustado (Súmula 314 TST).
 - Doméstico: 3,2% de indenização compensatória do mês e seguro-desemprego de 3 salários mínimos (LC 150/2015).
 - Alertas para experiência acima de 90 dias e contrato a prazo acima de 2 anos (art. 445).
+- Ordem dos descontos: INSS e IRRF, faltas, pensão alimentícia (limitada ao que sobra), e só depois as compensações (aviso não cumprido, art. 480, outros descontos, adiantamento do 13º).
+- Faltas mais DSR perdidos no mês da saída nunca passam dos dias de saldo.
 
 Fora do escopo: correção e juros de ações trabalhistas, estabilidades, cláusulas específicas de convenções, PLR e médias calculadas mês a mês.
 
@@ -67,7 +69,11 @@ tests/            testes automatizados e 20 cenários de rescisão
 assets/           logo e ícone
 ```
 
-Testes: `npm test` (ou `node --test tests/*.test.js`) — 45 testes, incluindo 20 cenários de rescisão conferidos com um cálculo independente em Python (`tests/cenarios/oraculo.py`).
+Testes: `npm test`
+- 45 testes unitários, incluindo 20 cenários de rescisão comentados;
+- 1.000 rescisões aleatórias (todos os motivos, categorias, datas de 1991 a 2026, salários de R$ 1.100 a R$ 40.000, faltas, pensão, descontos, art. 480, data-base etc.) conferidas verba a verba com um cálculo independente em Python (`tests/cenarios/oraculo.py`) e com regras que precisam valer sempre (líquido nunca negativo, avos até 12, INSS até o teto, compensação até 1 remuneração).
+
+Para gerar outro lote: `cd tests/cenarios && python3 gerar.py 1000 <semente>` e depois `node comparar-aleatorios.js`.
 
 > Ferramenta de apoio. Confira com o seu contador antes de pagar ou homologar.
 > **uFiscal** · Contabilidade · Assessoria Tributária · Consultoria Contábil · Paripiranga/BA · (75) 99942-8001 · ufiscal.cont@gmail.com · [www.ufiscal.com.br](https://www.ufiscal.com.br)

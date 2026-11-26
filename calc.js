@@ -346,7 +346,8 @@
     // inc: m = INSS/IR mensal; t = INSS/IR 13º; f = FGTS; n = sem incidência
     add('50', 'Saldo de salário', `${dSaldo} dias`, saldo, { inss: 'm', ir: 'm', fgts: 1 });
     add('51', 'Variáveis do mês (HE, comissões, adicionais, DSR)', '', variaveisMes, { inss: 'm', ir: 'm', fgts: 1 });
-    const faltasMes = Math.min(dSaldo, num(e.faltasMes)), dsrMes = num(e.dsrPerdidosMes);
+    // faltas + DSR perdidos nunca passam dos dias de saldo do mês
+    const faltasMes = Math.min(dSaldo, num(e.faltasMes)), dsrMes = Math.min(dSaldo - faltasMes, num(e.dsrPerdidosMes));
     if (faltasMes + dsrMes > 0) add('—', 'Faltas e DSR perdidos no mês da saída', `${fmtNum(faltasMes)} falta(s) + ${fmtNum(dsrMes)} DSR`, -(fixoMensal / 30) * (faltasMes + dsrMes), { inss: 'm', ir: 'm', fgts: 1 }, 'd');
 
     // salário-família proporcional
@@ -465,7 +466,14 @@
     const inssMes = calcINSS(baseInssMes, tab);
     const inss13 = calcINSS(baseInss13, tab);
     const dep = num(e.dependentesIR);
-    const pensao = num(e.pensao);
+    // pensão limitada ao que sobra depois de faltas e INSS (o líquido não pode ficar negativo)
+    // o desconto do art. 480 sai da lista e volta depois, já dentro do limite do art. 477, §5º
+    const l480 = linhas.find((l) => l.desc.includes('art. 480'));
+    if (l480) linhas.splice(linhas.indexOf(l480), 1);
+    const pensaoInf = num(e.pensao);
+    const jaSaiu = -r2(linhas.filter((l) => l.grupo === 'd').reduce((s, l) => s + l.valor, 0));
+    const pensao = Math.min(pensaoInf, Math.max(0, r2(sum(() => true) - jaSaiu - inssMes.valor - inss13.valor)));
+    if (pensao < pensaoInf) avisos.push(`A pensão informada (${fmtMoeda(pensaoInf)}) passa do valor disponível. Descontados ${fmtMoeda(pensao)}.`);
     const irMes = calcIRRF({ rendimentos: base((l) => l.inc.ir === 'm'), inss: inssMes.valor, dependentes: dep, pensao }, tab);
     const ir13 = calcIRRF({ rendimentos: base((l) => l.inc.ir === 't'), inss: inss13.valor, dependentes: dep, simplificado: tab.irrf.simplificadoNo13 }, tab);
     add('112.1', 'INSS sobre salário', pct(inssMes.aliqEfetiva), -inssMes.valor, {}, 'd');
@@ -475,8 +483,6 @@
     add('—', 'Pensão alimentícia', '', -pensao, {}, 'd');
     // descontos não legais: compensação limitada a 1 remuneração (art. 477, §5º) e ao que sobra para pagar
     const proventos = sum(() => true);
-    const l480 = linhas.find((l) => l.desc.includes('art. 480'));
-    if (l480) linhas.splice(linhas.indexOf(l480), 1); // relançado abaixo, já dentro do limite
     const jaDescontado = -r2(linhas.filter((l) => l.grupo === 'd').reduce((s, l) => s + l.valor, 0));
     const comp = [
       { cod: '103', desc: 'Aviso prévio não cumprido pelo empregado (art. 487, §2º)', ref: '30 dias', v: descontoAviso, limitado: true },
