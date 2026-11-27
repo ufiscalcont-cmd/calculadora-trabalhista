@@ -1,6 +1,6 @@
 // Roda os 10.000 testes (massa.json) no motor e compara com o oráculo, verba a verba
 const C = require('../../calc.js');
-const massa = require('./massa.json');
+const massa = require(process.argv[2] ? require('path').resolve(process.argv[2]) : './massa.json');
 const soma = (r, f) => Math.round(r.linhas.filter(f).reduce((s, l) => s + l.valor, 0) * 100) / 100;
 
 const extrair = {

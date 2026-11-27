@@ -227,3 +227,10 @@ test('Contrato a prazo acima dos limites gera alerta', () => {
   const r = C.calcRescisao({ tipo: 'termino_contrato', admissao: '2026-06-01', saida: '2026-09-30', salario: 2000 });
   assert.ok(r.avisos.some((a) => a.includes('90 dias')));
 });
+
+test('Pensão alta não deixa o líquido negativo mesmo com IRRF do 13º', () => {
+  const r = C.calcRescisao({ tipo: 'pedido_demissao', aviso: 'nao_cumprido', admissao: '2015-08-31', saida: '2016-08-29', salario: 7350, variaveisMes: 2902.84, feriasVencidas: 3, faltasPeriodoAtual: 15, pensao: 22050 });
+  assert.ok(r.liquido >= 0, `líquido ${r.liquido}`);
+  assert.ok(r.liquido < 0.02, 'pensão usa todo o disponível');
+  assert.ok(r.avisos.some((a) => a.includes('pensão informada')));
+});

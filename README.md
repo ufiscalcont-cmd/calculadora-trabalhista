@@ -87,6 +87,10 @@ Testes: `npm test` — mais de 11 mil verificações:
 - **20 cenários de rescisão comentados** (`tests/cenarios.test.js`);
 - **1.000 rescisões aleatórias** e **10.000 testes em massa** (7.000 rescisões, 1.000 férias, 1.000 13º e 1.000 folhas) conferidos valor a valor com um cálculo independente em Python (`tests/cenarios/oraculo.py`) e com regras que precisam valer sempre (líquido nunca negativo, avos até 12, INSS até o teto, compensação até 1 remuneração).
 
+- **2.000 casos-limite** fixos (29 de fevereiro, dia 31, viradas de ano, salários nos limites das faixas, 32/33 faltas, aviso de 90 dias, pensão e descontos maiores que o valor a receber).
+
+Rodada ampliada (`npm run testar-100k`, leva cerca de 2 minutos): **100.000 testes** sorteados (70.000 rescisões e 10.000 de cada módulo), **20.000 casos-limite** e **varredura de INSS e IRRF em cada centavo de R$ 0,00 a R$ 10.000,00** (1.000.001 salários, 4 milhões de conferências). Última rodada: tudo idêntico ao oráculo.
+
 A bateria foi validada com testes de mutação: 8 erros plantados de propósito no motor (alíquota do INSS, regra dos 15 dias, aviso proporcional, IRRF do abono, DSR, hora noturna, redutor do IR, base da multa do FGTS) foram todos detectados.
 
 Para gerar outros lotes: `npm run gerar` (ou `python3 gerar_massa.py <semente>` dentro de `tests/cenarios`).

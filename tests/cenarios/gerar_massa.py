@@ -1,9 +1,12 @@
 """Gera a massa de 10.000 testes: 7.000 rescisões + 1.000 férias + 1.000 13º + 1.000 folhas.
-Uso: python3 gerar_massa.py [semente]"""
+Uso: python3 gerar_massa.py [semente] [multiplicador] [arquivo]
+  multiplicador 1 = 10.000 testes; 10 = 100.000"""
 import json, random, sys
 import gerar, oraculo
 
 SEED = int(sys.argv[1]) if len(sys.argv) > 1 else 10000
+MULT = int(sys.argv[2]) if len(sys.argv) > 2 else 1
+SAIDA = sys.argv[3] if len(sys.argv) > 3 else 'massa.json'
 rnd = random.Random(SEED)
 gerar.rnd = rnd  # o sorteio de rescisões usa o mesmo gerador
 din = lambda a, b: round(rnd.uniform(a, b), 2)
@@ -72,10 +75,10 @@ def folha():
     return e
 
 massa = []
-for i in range(7000): e = gerar.cenario(i); massa.append({'m': 'rescisao', 'e': e, 'x': oraculo.rescisao(e)})
-for i in range(1000): e = ferias(); massa.append({'m': 'ferias', 'e': e, 'x': oraculo.ferias(e)})
-for i in range(1000): e = decimo(); massa.append({'m': 'decimo', 'e': e, 'x': oraculo.decimo(e)})
-for i in range(1000): e = folha(); massa.append({'m': 'folha', 'e': e, 'x': oraculo.folha(e)})
+for i in range(7000 * MULT): e = gerar.cenario(i); massa.append({'m': 'rescisao', 'e': e, 'x': oraculo.rescisao(e)})
+for i in range(1000 * MULT): e = ferias(); massa.append({'m': 'ferias', 'e': e, 'x': oraculo.ferias(e)})
+for i in range(1000 * MULT): e = decimo(); massa.append({'m': 'decimo', 'e': e, 'x': oraculo.decimo(e)})
+for i in range(1000 * MULT): e = folha(); massa.append({'m': 'folha', 'e': e, 'x': oraculo.folha(e)})
 for i, c in enumerate(massa, 1): c['id'] = i
-json.dump(massa, open('massa.json', 'w'))
+json.dump(massa, open(SAIDA, 'w'))
 print(f'{len(massa)} testes gerados (semente {SEED})')

@@ -480,10 +480,19 @@
     if (l480) linhas.splice(linhas.indexOf(l480), 1);
     const pensaoInf = num(e.pensao);
     const jaSaiu = -r2(linhas.filter((l) => l.grupo === 'd').reduce((s, l) => s + l.valor, 0));
-    const pensao = Math.min(pensaoInf, Math.max(0, r2(sum(() => true) - jaSaiu - inssMes.valor - inss13.valor)));
-    if (pensao < pensaoInf) avisos.push(`A pensão informada (${fmtMoeda(pensaoInf)}) passa do valor disponível. Descontados ${fmtMoeda(pensao)}.`);
-    const irMes = calcIRRF({ rendimentos: base((l) => l.inc.ir === 'm'), inss: inssMes.valor, dependentes: dep, pensao }, tab);
     const ir13 = calcIRRF({ rendimentos: base((l) => l.inc.ir === 't'), inss: inss13.valor, dependentes: dep, simplificado: tab.irrf.simplificadoNo13, exclusiva: true }, tab);
+    const irDe = (pens) => calcIRRF({ rendimentos: base((l) => l.inc.ir === 'm'), inss: inssMes.valor, dependentes: dep, pensao: pens }, tab);
+    // a pensão reduz o IRRF mensal; o maior valor (ao centavo) que cabe junto com os tributos no que sobra
+    const disp = Math.max(0, r2(sum(() => true) - jaSaiu - inssMes.valor - inss13.valor - ir13.valor));
+    const cabe = (c) => c / 100 + irDe(c / 100).valor <= disp + 1e-9;
+    let pensao = Math.min(pensaoInf, disp);
+    if (pensao > 0 && !cabe(Math.round(pensao * 100))) {
+      let lo = 0, hi = Math.round(pensao * 100);
+      while (hi - lo > 1) { const m = Math.floor((lo + hi) / 2); if (cabe(m)) lo = m; else hi = m; }
+      pensao = lo / 100;
+    }
+    if (pensao < pensaoInf) avisos.push(`A pensão informada (${fmtMoeda(pensaoInf)}) passa do valor disponível. Descontados ${fmtMoeda(pensao)}.`);
+    const irMes = irDe(pensao);
     add('112.1', 'INSS sobre salário', pct(inssMes.aliqEfetiva), -inssMes.valor, {}, 'd');
     add('112.2', 'INSS sobre 13º salário', pct(inss13.aliqEfetiva), -inss13.valor, {}, 'd');
     add('114.1', 'IRRF sobre salário', irMes.reducao > 0 ? 'c/ redutor Lei 15.270' : '', -irMes.valor, {}, 'd');

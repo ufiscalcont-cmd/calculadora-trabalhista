@@ -33,7 +33,9 @@ def _ir(rend, ded_legal, simpl=True):
         red = 0
         if imp > 0:
             if rend <= 5000: red = min(imp, 312.89)
-            elif rend <= 7350: red = min(imp, max(0, r(978.62 - 0.133145 * rend)))
+            elif rend <= 7350:  # conta decimal exata: o resultado tem 8 casas
+                ex = (D('978.62') - D('0.133145') * D(repr(round(rend, 2)))).quantize(D('0.01'), ROUND_HALF_UP)
+                red = min(imp, max(0, float(ex)))
         v = max(0, r(imp - red))
         best = v if best is None else min(best, v)
     return best
@@ -168,7 +170,16 @@ def rescisao(e):
     im, i13 = inss(bm), inss(b13)
     dep = e.get('dependentesIR', 0) * 189.59
     prov0 = r(saldo + var + sf + aviso + d13 + d13a + fv_s + fp_s + fer_av + ind479 + l7238 + multa477)
-    pens = min(e.get('pensao', 0), max(0, r(prov0 - vfal - im - i13)))
+    ir13_ = ir(b13, i13 + dep, simpl=False, exclusiva=True)
+    disp = max(0, r(prov0 - vfal - im - i13 - ir13_))
+    pens = min(e.get('pensao', 0), disp)
+    if pens > 0 and pens + ir(bm, im + dep + pens) > disp + 1e-9:
+        lo, hi = 0, round(pens * 100)                       # maior pensão, ao centavo, que cabe com o IRRF
+        while hi - lo > 1:
+            m = (lo + hi) // 2
+            if m / 100 + ir(bm, im + dep + m / 100) <= disp + 1e-9: lo = m
+            else: hi = m
+        pens = lo / 100
     irm = ir(bm, im + dep + pens)
     ir13 = ir(b13, i13 + dep, simpl=False, exclusiva=True)
     prov = r(saldo + var + sf + aviso + d13 + d13a + fv_s + fp_s + fer_av + ind479 + l7238 + multa477)
