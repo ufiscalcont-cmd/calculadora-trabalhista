@@ -234,3 +234,34 @@ test('Pensão alta não deixa o líquido negativo mesmo com IRRF do 13º', () =>
   assert.ok(r.liquido < 0.02, 'pensão usa todo o disponível');
   assert.ok(r.avisos.some((a) => a.includes('pensão informada')));
 });
+
+test('Escalas: divisor por escala', () => {
+  const d = (e) => C.calcFolha({ salario: 2200, competencia: '2026-11', ...e }).divisor;
+  assert.equal(d({ escala: '6x1', jornadaSemanal: 44 }), 220);
+  assert.equal(d({ escala: '5x2', jornadaSemanal: 40 }), 200);
+  assert.equal(d({ escala: '12x36' }), 220); // TST
+  assert.equal(d({ escala: 'revezamento' }), 180); // OJ 396 SDI-1
+  assert.equal(d({ escala: 'parcial', horasParcial: 26 }), 130);
+  assert.equal(d({ escala: 'personalizada', horasDia: 8, diasTrabalho: 4, diasFolga: 2 }), 186.67); // 37,33h × 5, sem arredondar
+  assert.equal(d({ escala: 'personalizada', horasDia: 10, diasTrabalho: 6, diasFolga: 2 }), 262.5);
+  assert.equal(d({ escala: '12x36', divisor: 210 }), 210); // convenção
+});
+
+test('Horas noturnas pelo horário do turno', () => {
+  assert.equal(C.minutosNoturnos('22:00', '05:00'), 420);
+  assert.equal(C.minutosNoturnos('19:00', '07:00', { prorrogacao: true }), 540); // Súmula 60, II
+  assert.equal(C.minutosNoturnos('23:00', '07:00', { prorrogacao: true }), 360); // não cobriu todo o período
+  assert.equal(C.minutosNoturnos('19:00', '07:00', { inicio: 1260, fim: 300 }), 480); // rural lavoura
+  // 12x36 das 19h às 7h, 15 plantões: 7h × 15 = 105h reais = 120h noturnas reduzidas; sem prorrogação (art. 59-A)
+  const f = C.calcFolha({ salario: 2200, escala: '12x36', competencia: '2026-11', entrada: '19:00', saida: '07:00', turnosNoturnos: 15 });
+  assert.equal(f.horasNotFictas, 120);
+  eq(f.linhas.find((l) => l.desc.startsWith('Adicional noturno')).valor, 240, 'adicional = 2.200/220 × 20% × 120');
+  const g = C.calcFolha({ salario: 2200, escala: '6x1', competencia: '2026-11', entrada: '19:00', saida: '07:00', turnosNoturnos: 15 });
+  assert.ok(g.horasNotFictas > f.horasNotFictas, 'fora da 12x36 a prorrogação conta');
+});
+
+test('Escala acima do limite da EC 141 gera alerta', () => {
+  assert.ok(C.calcFolha({ salario: 2200, escala: '6x1', jornadaSemanal: 44, competencia: '2027-12' }).avisos.some((a) => a.includes('EC 141')));
+  assert.ok(!C.calcFolha({ salario: 2200, escala: '6x1', jornadaSemanal: 44, competencia: '2026-11' }).avisos.some((a) => a.includes('EC 141')));
+  assert.ok(C.calcFolha({ salario: 2200, escala: '12x36', competencia: '2027-12' }).avisos.some((a) => a.includes('EC 141')));
+});

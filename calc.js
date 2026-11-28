@@ -662,16 +662,83 @@
     domestico: { nome: 'Empregador doméstico', cpp: 0.08, gilrat: 0.008, indenizacao: 0.032, rat: false, terceiros: false },
   };
 
+  /* ---------- escalas de trabalho ---------- */
+  const ESCALAS = {
+    '6x1': { nome: '6x1 — seis dias de trabalho e um de folga', horas: 'jornada' },
+    '5x2': { nome: '5x2 — cinco dias de trabalho e dois de folga', horas: 'jornada' },
+    '12x36': { nome: '12x36 — doze horas de trabalho por trinta e seis de descanso (art. 59-A)', semanal: 42, divisor: 220, feriadosCompensados: true, semProrrogacao: true },
+    revezamento: { nome: 'Turno ininterrupto de revezamento — 6 horas (art. 7º, XIV, CF)', semanal: 36, divisor: 180 },
+    parcial: { nome: 'Tempo parcial (art. 58-A)', horas: 'parcial' },
+    personalizada: { nome: 'Outra escala (horas por dia, dias de trabalho e de folga)', horas: 'personalizada' },
+  };
+
+  // limite semanal da Constituição na competência (EC 141/2026)
+  function limiteSemanal(competencia) {
+    const c = String(competencia || '');
+    if (c >= '2027-12') return 40;
+    if (c >= '2026-12') return 42;
+    return 44;
+  }
+
+  function dadosEscala(e) {
+    const id = ESCALAS[e.escala] ? e.escala : '6x1';
+    const esc = ESCALAS[id];
+    let semanal, divisor;
+    if (esc.horas === 'personalizada') {
+      const hd = num(e.horasDia, 8), dt_ = num(e.diasTrabalho, 6), df = num(e.diasFolga, 1);
+      const exato = hd * dt_ / (dt_ + df) * 7;
+      semanal = r2(exato);
+      divisor = r2(exato * 5); // sem arredondar para inteiro: 4x2 de 8h → 186,67
+    } else if (esc.horas === 'parcial') {
+      semanal = Math.min(30, num(e.horasParcial, 30));
+      divisor = r2(semanal * 5);
+    } else if (esc.horas === 'jornada') {
+      semanal = num(e.jornadaSemanal, 44);
+      divisor = divisorPorJornada(semanal);
+    } else { semanal = esc.semanal; divisor = esc.divisor; }
+    if (num(e.divisor)) divisor = num(e.divisor);
+    return { id, ...esc, semanal, divisor };
+  }
+
+  /**
+   * Minutos noturnos de um turno (urbano 22h–5h; rural lavoura 21h–5h; pecuária 20h–4h).
+   * Prorrogação (Súmula 60, II, TST): turno que cobre todo o período noturno e passa das 5h conta as horas seguintes
+   * como noturnas — exceto na 12x36, em que a prorrogação está compensada (art. 59-A, parágrafo único).
+   */
+  function minutosNoturnos(entrada, saida, opts = {}) {
+    const hm = (x) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(x || '')); return m ? +m[1] * 60 + +m[2] : null; };
+    let a = hm(entrada), b = hm(saida);
+    if (a === null || b === null) return 0;
+    if (b <= a) b += 1440;
+    const ini = opts.inicio ?? 1320, fim = opts.fim ?? 300; // minutos do dia
+    let total = 0, prorrog = 0;
+    for (let k = -1; k <= 1; k++) {
+      const wi = ini + 1440 * k, wf = fim + 1440 * (k + 1);
+      total += Math.max(0, Math.min(b, wf) - Math.max(a, wi));
+      if (opts.prorrogacao && a <= wi && b > wf) prorrog += b - wf;
+    }
+    return Math.max(0, total + prorrog - num(opts.intervalo));
+  }
+
   function calcFolha(e, tab = TABELAS_2026) {
     const salario = num(e.salario);
     const risco = adicionalRisco(e, salario, tab);
     const grat = num(e.gratificacao);
-    const divisor = num(e.divisor) || divisorPorJornada(e.jornadaSemanal);
+    const esc = dadosEscala(e);
+    const divisor = esc.divisor;
     const baseHora = r2(salario + risco.valor + grat); // Súmula 264 e 191 TST; OJ 47 SDI-1
     const hora = baseHora / divisor;
     const rural = e.categoria === 'rural';
     const pctNot = num(e.pctNoturno, rural ? 25 : 20) / 100;
-    const horasNotReais = num(e.horasNoturnas);
+    const avisos = [];
+    // horas noturnas: pelo horário do turno ou informadas diretamente
+    let horasNotReais = num(e.horasNoturnas), noturnoTurno = null;
+    if (e.entrada && e.saida && num(e.turnosNoturnos) > 0) {
+      const janela = !rural ? {} : e.ruralAtividade === 'pecuaria' ? { inicio: 1200, fim: 240 } : { inicio: 1260, fim: 300 };
+      const min = minutosNoturnos(e.entrada, e.saida, { ...janela, prorrogacao: !esc.semProrrogacao, intervalo: e.intervaloNoturno });
+      noturnoTurno = { minutosPorTurno: min, turnos: num(e.turnosNoturnos) };
+      horasNotReais = r2(min / 60 * num(e.turnosNoturnos));
+    }
     const horasNotFictas = rural ? horasNotReais : horasNotReais * 60 / 52.5; // art. 73, §1º
     const he = [
       { pct: num(e.pctHe1, 50), horas: num(e.horasHe1) },
@@ -741,7 +808,23 @@
     const provFerias = r2(bruto / 12 * 4 / 3);
     const encProv = r2((prov13 + provFerias) * (aliqPatronal + aliqFgts + (reg.indenizacao || 0)));
     const custoMes = r2(bruto + encargoMes + fgts + indDom + prov13 + provFerias + encProv);
+    // alertas da escala
+    const lim = limiteSemanal(e.competencia);
+    if (esc.id === '12x36') {
+      avisos.push('12x36: o salário mensal já remunera o DSR e os feriados trabalhados, que ficam compensados (art. 59-A, parágrafo único). Só lance horas a 100% em feriado se a convenção mandar.');
+      avisos.push('12x36: o TST aplica o divisor 220 (média de 42h, com sobrejornada só acima da 44ª hora semanal). A convenção pode fixar outro: use o campo de divisor próprio.');
+      if (e.calcDsr !== false) avisos.push('12x36: o reflexo das horas extras e do adicional noturno no DSR tem decisões nos dois sentidos. Desmarque o DSR se a convenção afastar.');
+      if (num(e.horasHe1) + num(e.horasHe2) > 0) avisos.push('Horas extras habituais podem descaracterizar a 12x36, e a questão está em discussão no TST. Confira a convenção e o acordo.');
+      if (lim < 42) avisos.push(`Na competência ${String(e.competencia).split('-').reverse().join('/')} o limite constitucional é de ${lim}h semanais (EC 141/2026), abaixo da média de 42h da 12x36. Revise a escala com o sindicato.`);
+    } else if (esc.semanal > lim) {
+      avisos.push(`A escala soma ${fmtNum(esc.semanal)}h semanais, acima do limite de ${lim}h da competência (EC 141/2026). As horas além do limite são extras.`);
+    }
+    if (esc.id === 'revezamento') avisos.push('Turno ininterrupto de revezamento: jornada de 6h e divisor 180 (OJ 396 SDI-1). Jornada de 8h só com negociação coletiva (Súmula 423 TST).');
+    if (esc.id === 'parcial' && num(e.horasParcial) > 30) avisos.push('Tempo parcial vai até 30h semanais sem extras, ou 26h com até 6 extras (art. 58-A).');
+    if (noturnoTurno && esc.semProrrogacao) avisos.push('12x36: as horas depois das 5h não contam como noturnas, porque a prorrogação está compensada (art. 59-A, parágrafo único).');
+
     return {
+      escala: { id: esc.id, nome: esc.nome, semanal: esc.semanal, limite: lim }, noturnoTurno, avisos,
       divisor, hora: r2(hora), baseHora, horasNotFictas: r2(horasNotFictas), dias: { uteis, repouso, comp },
       linhas, bruto, proventos, descontos, liquido, inss, irrf: ir, fgts, salarioFamilia: sf, vt,
       custo: { regime: reg.nome, aliqPatronal, encargoMes, fgts, indenizacaoDomestico: indDom, prov13, provFerias, encProv, total: custoMes, vtObs: vtCusto > 0 ? r2(Math.max(0, vtCusto - vt)) : 0 },
@@ -765,7 +848,7 @@
   }
 
   return {
-    TABELAS_2026, TIPOS_RESCISAO, ENCARGOS,
+    TABELAS_2026, TIPOS_RESCISAO, ENCARGOS, ESCALAS, limiteSemanal, minutosNoturnos, dadosEscala,
     calcINSS, calcIRRF, calcSalarioFamilia, calcSeguroDesemprego,
     calcRescisao, calcFerias, calc13, calcFolha,
     avos13, avosFerias, diasFeriasPorFaltas, diasAvisoPrevio, divisorPorJornada, diasSaldo, diasCompetencia,

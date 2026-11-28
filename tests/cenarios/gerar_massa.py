@@ -54,7 +54,17 @@ def folha():
              jornadaSemanal=rnd.choice([44, 44, 42, 40, 36, 30]), feriados=rnd.choice([0, 0, 1, 2]), sabadoUtil=rnd.random() < .7,
              regime=rnd.choice(['simples', 'simples_iv', 'normal', 'mei', 'domestico']))
     remuneracao(e)
+    e['escala'] = rnd.choice(['6x1', '6x1', '5x2', '12x36', '12x36', 'revezamento', 'parcial', 'personalizada'])
+    if e['escala'] == 'parcial': e['horasParcial'] = rnd.choice([20, 25, 26, 30, 36])
+    if e['escala'] == 'personalizada': e['horasDia'] = rnd.choice([6, 7.33, 8, 10, 12]); e['diasTrabalho'] = rnd.randint(1, 6); e['diasFolga'] = rnd.randint(1, 3)
+    if rnd.random() < .4:
+        e['entrada'] = f'{rnd.choice([0, 1, 2, 13, 17, 18, 19, 20, 21, 22, 23]):02d}:{rnd.choice([0, 15, 30, 45]):02d}'
+        e['saida'] = f'{rnd.choice([2, 4, 5, 6, 7, 8, 22, 23]):02d}:{rnd.choice([0, 30]):02d}'
+        e['turnosNoturnos'] = rnd.randint(1, 26)
+        if rnd.random() < .3: e['intervaloNoturno'] = rnd.choice([15, 30, 60])
+        if e['categoria'] == 'rural' and rnd.random() < .5: e['ruralAtividade'] = 'pecuaria'
     if rnd.random() < .1: e['divisor'] = rnd.choice([180, 200, 210, 220])
+    if rnd.random() < .15: e['calcDsr'] = False
     if rnd.random() < .5: e['horasHe1'] = round(rnd.uniform(1, 44), 1)
     if rnd.random() < .2: e['pctHe1'] = rnd.choice([50, 60, 70, 75])
     if rnd.random() < .25: e['horasHe2'] = round(rnd.uniform(1, 20), 1)

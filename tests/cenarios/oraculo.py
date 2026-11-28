@@ -246,14 +246,42 @@ def decimo(e):
 ENC = {'simples': (0, False, False, 0, 0), 'simples_iv': (.2, True, False, 0, 0), 'normal': (.2, True, True, 0, 0),
        'mei': (.03, False, False, 0, 0), 'domestico': (.08, False, False, .008, .032)}
 
+def escala(e):
+    """(média semanal, divisor, prorrogação noturna vale?)"""
+    es = e.get('escala', '6x1')
+    if es == '12x36': sem, div = 42, 220
+    elif es == 'revezamento': sem, div = 36, 180
+    elif es == 'parcial': sem = min(30, e.get('horasParcial', 30)); div = r(sem * 5)
+    elif es == 'personalizada':
+        hd, t, f = e.get('horasDia', 8), e.get('diasTrabalho', 6), e.get('diasFolga', 1)
+        sem = r(hd * t / (t + f) * 7); div = r(D(repr(hd)) * t * 7 * 5 / (t + f))
+    else: sem = e.get('jornadaSemanal', 44); div = r(sem * 5)
+    return sem, (e.get('divisor') or div), es != '12x36'
+
+def noturnos(ent, sai, ini, fim, prorroga, intervalo):
+    """minutos noturnos de um turno, varrendo minuto a minuto"""
+    a = int(ent[:2]) * 60 + int(ent[3:]); b = int(sai[:2]) * 60 + int(sai[3:])
+    if b <= a: b += 1440
+    noite = lambda m: (m % 1440) >= ini or (m % 1440) < fim
+    tot = sum(1 for m in range(a, b) if noite(m))
+    # prorrogação: cobriu um período noturno inteiro e seguiu trabalhando depois do fim
+    for d in (-1, 0, 1):
+        wi = ini + 1440 * d; wf = fim + 1440 * (d + 1)
+        if prorroga and a <= wi and b > wf: tot += b - wf
+    return max(0, tot - (intervalo or 0))
+
 def folha(e):
     sal, risco = _rem(e)
     grat = e.get('gratificacao', 0)
-    div = e.get('divisor') or e.get('jornadaSemanal', 44) * 5
+    _, div, prorroga = escala(e)
     bh = r(sal + risco + grat); h = bh / div
     rural = e.get('categoria') == 'rural'
     pn = (e['pctNoturno'] if e.get('pctNoturno') not in (None, '') else (25 if rural else 20)) / 100
-    fict = e.get('horasNoturnas', 0) * (1 if rural else 60 / 52.5)
+    hreais = e.get('horasNoturnas', 0)
+    if e.get('entrada') and e.get('saida') and e.get('turnosNoturnos'):
+        ini, fim = (1320, 300) if not rural else ((1200, 240) if e.get('ruralAtividade') == 'pecuaria' else (1260, 300))
+        hreais = r(noturnos(e['entrada'], e['saida'], ini, fim, prorroga, e.get('intervaloNoturno', 0)) / 60 * e['turnosNoturnos'])
+    fict = hreais * (1 if rural else 60 / 52.5)
     linhas = [sal, risco, grat]
     var = 0
     for hk, pk, pd in (('horasHe1', 'pctHe1', 50), ('horasHe2', 'pctHe2', 100)):
@@ -271,7 +299,7 @@ def folha(e):
     ut = n - rep_
     if e.get('diasUteis'): ut = e['diasUteis']
     if e.get('diasRepouso'): rep_ = e['diasRepouso']
-    dsr = r(var / ut * rep_) if var > 0 else 0
+    dsr = r(var / ut * rep_) if var > 0 and e.get('calcDsr', True) is not False else 0
     linhas.append(dsr)
     d = bh / 30
     for q in (e.get('faltas', 0), e.get('dsrPerdidos', 0)): linhas.append(r(-d * q))

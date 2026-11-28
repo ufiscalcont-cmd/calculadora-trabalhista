@@ -119,8 +119,13 @@
       { n: 'empregado', l: 'Empregado (opcional)', t: 'text' },
       { n: 'empresa', l: 'Empresa (opcional)', t: 'text' },
       { n: 'competencia', l: 'Competência', t: 'month', d: hoje.slice(0, 7) },
-      { n: 'jornadaSemanal', l: 'Jornada semanal contratual', t: 'select', o: [['44', '44 horas (divisor 220)'], ['42', '42 horas (divisor 210)'], ['40', '40 horas (divisor 200)'], ['36', '36 horas (divisor 180)'], ['30', '30 horas (divisor 150)']], h: 'EC 141/2026: 42h a partir de dez/2026 e 40h a partir de dez/2027, sem reduzir salário.' },
-      { n: 'divisor', l: 'Divisor próprio (opcional)', t: 'dec', h: 'Use se a convenção fixar outro divisor.' },
+      { n: 'escala', l: 'Escala de trabalho', t: 'select', o: Object.entries(C.ESCALAS).map(([k, x]) => [k, x.nome]), larga: true },
+      { n: 'jornadaSemanal', l: 'Jornada semanal contratual', t: 'select', o: [['44', '44 horas (divisor 220)'], ['42', '42 horas (divisor 210)'], ['40', '40 horas (divisor 200)'], ['36', '36 horas (divisor 180)']], h: 'EC 141/2026: 42h a partir de dez/2026 e 40h a partir de dez/2027, sem reduzir salário.', show: (v) => ['6x1', '5x2', ''].includes(v.escala) },
+      { n: 'horasParcial', l: 'Horas semanais (tempo parcial)', t: 'dec', d: '30', h: 'Até 30h sem extras, ou até 26h com até 6 extras (art. 58-A).', show: (v) => v.escala === 'parcial' },
+      { n: 'horasDia', l: 'Horas por dia de trabalho', t: 'dec', d: '8', show: (v) => v.escala === 'personalizada' },
+      { n: 'diasTrabalho', l: 'Dias seguidos de trabalho', t: 'int', d: '4', show: (v) => v.escala === 'personalizada' },
+      { n: 'diasFolga', l: 'Dias de folga', t: 'int', d: '2', h: 'Ex.: 4x2 = 4 de trabalho e 2 de folga. A média semanal e o divisor saem da escala.', show: (v) => v.escala === 'personalizada' },
+      { n: 'divisor', l: 'Divisor próprio (opcional)', t: 'dec', h: 'Use se a convenção fixar outro divisor. Na 12x36 o padrão é 220 (TST); no revezamento de 6h, 180.' },
       { n: 'categoria', l: 'Categoria', t: 'select', o: CATEG },
       { sec: 'Remuneração' },
       ...camposRemuneracao.filter((c) => c.n !== 'mediaVariaveis'),
@@ -130,10 +135,16 @@
       { n: 'pctHe1', l: 'Adicional (1) %', t: 'dec', d: '50' },
       { n: 'horasHe2', l: 'Horas extras (2)', t: 'dec', h: 'Domingos e feriados não compensados.' },
       { n: 'pctHe2', l: 'Adicional (2) %', t: 'dec', d: '100' },
-      { n: 'horasNoturnas', l: 'Horas trabalhadas entre 22h e 5h (relógio)', t: 'dec', h: 'A calculadora converte para hora noturna reduzida (52min30s).' },
+      { n: 'entrada', l: 'Turno noturno — entrada', t: 'time' },
+      { n: 'saida', l: 'Turno noturno — saída', t: 'time' },
+      { n: 'turnosNoturnos', l: 'Turnos/plantões com esse horário no mês', t: 'int', h: 'Calcula sozinho as horas entre 22h e 5h, com a prorrogação da Súmula 60 (exceto na 12x36).' },
+      { n: 'intervaloNoturno', l: 'Intervalo dentro do horário noturno (min)', t: 'int' },
+      { n: 'ruralAtividade', l: 'Atividade rural', t: 'select', o: [['lavoura', 'Lavoura (21h às 5h)'], ['pecuaria', 'Pecuária (20h às 4h)']], show: (v) => v.categoria === 'rural' },
+      { n: 'horasNoturnas', l: 'Ou: horas noturnas no mês (relógio)', t: 'dec', h: 'Use se não informar o turno. A calculadora converte para hora reduzida (52min30s).', show: (v) => !(v.entrada && v.saida && num(v.turnosNoturnos) > 0) },
       { n: 'pctNoturno', l: 'Adicional noturno %', t: 'dec', h: 'Em branco: 20% urbano, 25% rural.' },
       { n: 'feriados', l: 'Feriados no mês (em dia útil)', t: 'int', d: '0' },
       { n: 'sabadoUtil', l: 'Sábado é dia útil para o DSR', t: 'check', d: true },
+      { n: 'calcDsr', l: 'Calcular DSR sobre horas extras, adicional noturno e comissões', t: 'check', d: true },
       { sec: 'Faltas e descontos', adv: true },
       { n: 'faltas', l: 'Faltas injustificadas (dias)', t: 'dec' },
       { n: 'dsrPerdidos', l: 'DSR perdidos (semanas com falta)', t: 'int' },
@@ -158,7 +169,7 @@
     let ctl;
     if (f.t === 'select') ctl = `<select id="${id}" name="${f.n}">${f.o.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}</select>`;
     else {
-      const type = { date: 'date', month: 'month', int: 'number' }[f.t] || 'text';
+      const type = { date: 'date', month: 'month', int: 'number', time: 'time' }[f.t] || 'text';
       const extra = f.t === 'money' ? ' inputmode="decimal" placeholder="0,00"' : f.t === 'dec' ? ' inputmode="decimal"' : f.t === 'int' ? ' inputmode="numeric" min="0" step="1"' : '';
       ctl = `<input type="${type}" id="${id}" name="${f.n}"${extra}>`;
     }
@@ -422,12 +433,12 @@
         ${dest('FGTS do mês', R(r.fgts))}
         ${dest('Custo mensal estimado', R(c.total))}
       </div>
-      <p class="small">Divisor ${r.divisor} · base da hora ${R(r.baseHora)} · DSR: ${r.dias.uteis} dias úteis e ${r.dias.repouso} de repouso${r.dias.comp ? ` (${r.dias.comp.domingos} domingos)` : ''}</p>
+      <p class="small"><b>${esc(r.escala.nome)}</b> · média de ${C.util.fmtNum(r.escala.semanal)}h semanais (limite da competência: ${r.escala.limite}h)<br>Divisor ${r.divisor} · base da hora ${R(r.baseHora)} · DSR: ${r.dias.uteis} dias úteis e ${r.dias.repouso} de repouso${r.dias.comp ? ` (${r.dias.comp.domingos} domingos)` : ''}${r.noturnoTurno ? `<br>Turno noturno: ${C.util.fmtNum(r.noturnoTurno.minutosPorTurno / 60)}h noturnas por turno × ${r.noturnoTurno.turnos} turnos` : ''}</p>
       <div class="scroll"><table><tr><th>Verba</th><th class="v">Valor</th></tr>${linhasSimples(r.linhas)}
         <tr class="tot"><td>Total de proventos</td><td class="v">${R(r.proventos)}</td></tr>
         <tr class="tot"><td>Total de descontos</td><td class="v">${R(r.descontos)}</td></tr>
         <tr class="tot"><td>Líquido</td><td class="v">${R(r.liquido)}</td></tr></table></div>
-      ${botoes}
+      ${listaAvisos(r.avisos)}${botoes}
     </div>
     <div class="card memoria"><h2>Custo para a empresa</h2>
       <p class="small">${esc(c.regime)}</p>
@@ -540,7 +551,7 @@
     const c = r.custo;
     return {
       ...base,
-      meta: [...ident, ['Competência', v.competencia ? v.competencia.split('-').reverse().join('/') : ''], ['Divisor', String(r.divisor)], ['Valor da hora', R(r.hora)], ['DSR', `${r.dias.uteis} dias úteis / ${r.dias.repouso} de repouso`]],
+      meta: [...ident, ['Competência', v.competencia ? v.competencia.split('-').reverse().join('/') : ''], ['Escala', `${r.escala.id === 'personalizada' ? `${v.diasTrabalho}x${v.diasFolga}, ${v.horasDia}h/dia` : r.escala.id === 'revezamento' ? 'Revezamento 6h' : r.escala.id === 'parcial' ? 'Tempo parcial' : r.escala.id} (${C.util.fmtNum(r.escala.semanal)}h/sem.)`], ['Divisor', String(r.divisor)], ['Valor da hora', R(r.hora)], ['DSR', `${r.dias.uteis} dias úteis / ${r.dias.repouso} de repouso`]],
       destaques: [['Salário líquido', R(r.liquido)], ['Salário bruto', R(r.bruto)], ['FGTS do mês', R(r.fgts)], ['Custo mensal estimado', R(c.total)]],
       colunas: ['Verba', 'Referência', 'Valor'], colValor: 2, alinhar: { 2: 'right' }, larguras: { 2: 32 },
       linhas: linhasVerbas(r.linhas, false),
@@ -548,7 +559,7 @@
       extras: [{ titulo: `Custo para a empresa — ${c.regime}`, negritoUltima: true, linhas: [['Remuneração bruta', R(r.bruto)], [`Contribuição patronal (${pctBR(c.aliqPatronal)})`, R(c.encargoMes)], ['FGTS', R(c.fgts)],
         ...(c.indenizacaoDomestico ? [['Indenização compensatória doméstico (3,2%)', R(c.indenizacaoDomestico)]] : []),
         ['Provisão de 13º (1/12)', R(c.prov13)], ['Provisão de férias + 1/3 (1/12)', R(c.provFerias)], ['Encargos sobre as provisões', R(c.encProv)], ['Custo mensal', R(c.total)]] }],
-      observacoes: c.vtObs ? [`Vale-transporte: a empresa ainda arca com ${R(c.vtObs)} por mês além do desconto.`] : [],
+      observacoes: [...r.avisos, ...(r.noturnoTurno ? [`Turno noturno: ${C.util.fmtNum(r.noturnoTurno.minutosPorTurno / 60)}h noturnas por turno × ${r.noturnoTurno.turnos} turnos.`] : []), ...(c.vtObs ? [`Vale-transporte: a empresa ainda arca com ${R(c.vtObs)} por mês além do desconto.`] : [])],
       assinaturas: [],
     };
   }
