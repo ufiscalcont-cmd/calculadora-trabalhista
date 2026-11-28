@@ -15,10 +15,11 @@
   const AVISO_CURTO = 'Simulação sem valor oficial. A uFiscal não se responsabiliza pelos resultados: eles dependem das informações inseridas e podem ter diferenças, para mais ou para menos.';
   const avisoHtml = `<div class="aviso-resp"><b>Aviso importante.</b> ${AVISO}</div>`;
 
-  /* ---------------- tabelas (editáveis) ---------------- */
+  /* ---------------- tabelas (somente consulta) ---------------- */
   const clone = (o) => JSON.parse(JSON.stringify(o, (k, v) => (v === Infinity ? 'Infinity' : v)), (k, v) => (v === 'Infinity' ? Infinity : v));
-  let TAB = (() => { const t = store.get('tabelas'); return t && t.ano ? clone(t) : clone(C.TABELAS_2026); })();
-  const salvarTab = () => store.set('tabelas', JSON.parse(JSON.stringify(TAB, (k, v) => (v === Infinity ? 'Infinity' : v))));
+  // as tabelas oficiais não podem ser alteradas na tela; descarta ajustes gravados por versões antigas
+  const TAB = clone(C.TABELAS_2026);
+  try { localStorage.removeItem('ct:tabelas'); } catch (_) { /* navegação privada */ }
 
   /* ---------------- formulários (esquema) ---------------- */
   const hoje = new Date().toISOString().slice(0, 10);
@@ -594,58 +595,33 @@
   }
   function fallback(s, ok) { const t = document.createElement('textarea'); t.value = s; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); ok(); } catch (_) { /* */ } t.remove(); }
 
-  /* ---------------- aba de tabelas ---------------- */
+  /* ---------------- aba de tabelas (somente consulta) ---------------- */
   function montarTabelas() {
-    const p = (v) => (v * 100).toLocaleString('pt-BR', { maximumFractionDigits: 4 });
-    const m = (v) => (v === Infinity ? '' : v.toLocaleString('pt-BR', { minimumFractionDigits: 2 }));
-    const inp = (k, v, w = '') => `<input type="text" inputmode="decimal" data-k="${k}" value="${v}"${w ? ` style="width:${w}"` : ''}>`;
+    const m = (v) => R(v);
+    const p = (v) => (v * 100).toLocaleString('pt-BR', { maximumFractionDigits: 4 }) + '%';
+    const faixasINSS = TAB.inss.faixas.map((f, i, a) => [i ? `${m(a[i - 1].ate + 0.01)} a ${m(f.ate)}` : `Até ${m(f.ate)}`, p(f.aliq)]);
+    const faixasIR = TAB.irrf.faixas.map((f, i, a) => [i === 0 ? `Até ${m(f.ate)}` : f.ate === Infinity ? `Acima de ${m(a[i - 1].ate)}` : `${m(a[i - 1].ate + 0.01)} a ${m(f.ate)}`, f.aliq ? p(f.aliq) : 'isento', f.deduzir ? m(f.deduzir) : '—']);
+    const tab = (cab, linhas) => `<div class="scroll"><table><tr>${cab.map((c, i) => `<th${i ? ' class="v"' : ''}>${c}</th>`).join('')}</tr>${linhas.map((l) => `<tr>${l.map((c, i) => `<td${i ? ' class="v"' : ''}>${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
+    const S = TAB.seguroDesemprego, Rd = TAB.irrf.redutor;
     $('#tabelas').innerHTML = `<h2>Tabelas de ${TAB.ano}</h2>
-      <p class="small">Valores usados em todos os cálculos. Já vêm atualizados para 2026; se sair portaria nova, ajuste aqui e salve (fica gravado só neste navegador).</p>
-      <div class="grid">
-        <div class="campo"><label>Salário mínimo</label>${inp('salarioMinimo', m(TAB.salarioMinimo))}<small>Decreto 12.797/2025</small></div>
-        <div class="campo"><label>Dedução por dependente (IRRF)</label>${inp('irrf.dependente', m(TAB.irrf.dependente))}</div>
-        <div class="campo"><label>Desconto simplificado mensal</label>${inp('irrf.descontoSimplificado', m(TAB.irrf.descontoSimplificado))}</div>
-        <div class="campo"><label>Salário-família — cota</label>${inp('salarioFamilia.cota', m(TAB.salarioFamilia.cota))}</div>
-        <div class="campo"><label>Salário-família — limite</label>${inp('salarioFamilia.limite', m(TAB.salarioFamilia.limite))}<small>Portaria Interministerial MPS/MF 13/2026</small></div>
-      </div>
+      <p class="small">Valores oficiais usados em todos os cálculos, apenas para consulta. Quando sair uma tabela nova, a uFiscal atualiza a calculadora.</p>
       <h3>INSS — empregado, doméstico e avulso</h3>
-      <div class="scroll"><table class="tab-ed"><tr><th>Até (R$)</th><th>Alíquota %</th></tr>
-        ${TAB.inss.faixas.map((f, i) => `<tr><td>${inp(`inss.faixas.${i}.ate`, m(f.ate))}</td><td>${inp(`inss.faixas.${i}.aliq%`, p(f.aliq))}</td></tr>`).join('')}</table></div>
-      <p class="small">Portaria Interministerial MPS/MF nº 13/2026. A última faixa é o teto.</p>
+      ${tab(['Salário de contribuição', 'Alíquota'], faixasINSS)}
+      <p class="small">Cálculo progressivo por faixas. Teto: ${m(TAB.inss.faixas[TAB.inss.faixas.length - 1].ate)}. Portaria Interministerial MPS/MF nº 13/2026.</p>
       <h3>IRRF — tabela progressiva mensal</h3>
-      <div class="scroll"><table class="tab-ed"><tr><th>Até (R$)</th><th>Alíquota %</th><th>Parcela a deduzir</th></tr>
-        ${TAB.irrf.faixas.map((f, i) => `<tr><td>${f.ate === Infinity ? 'acima' : inp(`irrf.faixas.${i}.ate`, m(f.ate))}</td><td>${inp(`irrf.faixas.${i}.aliq%`, p(f.aliq))}</td><td>${inp(`irrf.faixas.${i}.deduzir`, m(f.deduzir))}</td></tr>`).join('')}</table></div>
+      ${tab(['Base de cálculo', 'Alíquota', 'Parcela a deduzir'], faixasIR)}
+      ${tab(['Dedução', 'Valor'], [['Por dependente', m(TAB.irrf.dependente)], ['Desconto simplificado mensal (no lugar das deduções, se for melhor)', m(TAB.irrf.descontoSimplificado)], ['Retenção dispensada (salário e férias)', `até ${m(TAB.irrf.dispensaAte)}`]])}
       <h3>Redução do IRRF — Lei 15.270/2025</h3>
-      <div class="grid">
-        <div class="campo"><label>Isenção até (rendimentos)</label>${inp('irrf.redutor.limiteIsencao', m(TAB.irrf.redutor.limiteIsencao))}</div>
-        <div class="campo"><label>Redução máxima</label>${inp('irrf.redutor.reducaoMaxima', m(TAB.irrf.redutor.reducaoMaxima))}</div>
-        <div class="campo"><label>Redução gradual até</label>${inp('irrf.redutor.limiteFaixa', m(TAB.irrf.redutor.limiteFaixa))}</div>
-        <div class="campo"><label>Fórmula: A − B × rendimentos — A</label>${inp('irrf.redutor.a', m(TAB.irrf.redutor.a))}</div>
-        <div class="campo"><label>B</label>${inp('irrf.redutor.b', String(TAB.irrf.redutor.b).replace('.', ','))}</div>
-      </div>
+      ${tab(['Rendimentos tributáveis no mês', 'Redução'], [[`Até ${m(Rd.limiteIsencao)}`, `até ${m(Rd.reducaoMaxima)} (zera o imposto)`], [`${m(Rd.limiteIsencao + 0.01)} a ${m(Rd.limiteFaixa)}`, `${String(Rd.a).replace('.', ',')} − ${String(Rd.b).replace('.', ',')} × rendimentos`], [`Acima de ${m(Rd.limiteFaixa)}`, 'sem redução']])}
+      <p class="small">Vale também para o 13º salário.</p>
+      <h3>Salário mínimo e salário-família</h3>
+      ${tab(['Item', 'Valor'], [['Salário mínimo nacional', m(TAB.salarioMinimo)], ['Salário-família — cota por filho até 14 anos', m(TAB.salarioFamilia.cota)], ['Salário-família — remuneração máxima', m(TAB.salarioFamilia.limite)]])}
+      <p class="small">Decreto 12.797/2025 e Portaria Interministerial MPS/MF nº 13/2026.</p>
       <h3>Seguro-desemprego</h3>
-      <div class="grid">
-        <div class="campo"><label>Faixa 1 até (× 0,8)</label>${inp('seguroDesemprego.faixa1', m(TAB.seguroDesemprego.faixa1))}</div>
-        <div class="campo"><label>Faixa 2 até</label>${inp('seguroDesemprego.faixa2', m(TAB.seguroDesemprego.faixa2))}</div>
-        <div class="campo"><label>Parcela fixa da faixa 2</label>${inp('seguroDesemprego.fixo2', m(TAB.seguroDesemprego.fixo2))}</div>
-        <div class="campo"><label>Teto</label>${inp('seguroDesemprego.teto', m(TAB.seguroDesemprego.teto))}</div>
-        <div class="campo"><label>Piso</label>${inp('seguroDesemprego.piso', m(TAB.seguroDesemprego.piso))}</div>
-      </div>
-      <div class="row" style="margin-top:18px"><button class="btn pri" type="button" id="tab-salvar">Salvar tabelas</button><button class="btn ghost" type="button" id="tab-restaurar">Restaurar valores de 2026</button><span id="tab-msg" class="small"></span></div>`;
-    $('#tab-salvar').onclick = () => {
-      document.querySelectorAll('#tabelas [data-k]').forEach((el) => {
-        let k = el.dataset.k, perc = k.endsWith('%');
-        if (perc) k = k.slice(0, -1);
-        const path = k.split('.');
-        let o = TAB;
-        for (let i = 0; i < path.length - 1; i++) o = o[path[i]];
-        const n = num(el.value);
-        o[path[path.length - 1]] = perc ? n / 100 : n;
-      });
-      salvarTab();
-      $('#tab-msg').textContent = 'Tabelas salvas.';
-    };
-    $('#tab-restaurar').onclick = () => { TAB = clone(C.TABELAS_2026); salvarTab(); montarTabelas(); $('#tab-msg').textContent = 'Valores de 2026 restaurados.'; };
+      ${tab(['Média dos 3 últimos salários', 'Parcela'], [[`Até ${m(S.faixa1)}`, 'média × 0,8'], [`${m(S.faixa1 + 0.01)} a ${m(S.faixa2)}`, `(média − ${m(S.faixa1)}) × 0,5 + ${m(S.fixo2)}`], [`Acima de ${m(S.faixa2)}`, m(S.teto)]])}
+      <p class="small">Nenhuma parcela é menor que o salário mínimo (${m(S.piso)}). Parcela com centavos é paga arredondada para o real de cima (Lei 7.998/90, art. 4º, §4º). Doméstico: 3 parcelas de 1 salário mínimo.</p>
+      <h3>FGTS e jornada</h3>
+      ${tab(['Item', 'Valor'], [['FGTS — depósito mensal', p(TAB.fgts.aliquota)], ['FGTS — aprendiz', p(TAB.fgts.aprendiz)], ['Doméstico — indenização compensatória mensal', '3,2%'], ['Jornada máxima até nov/2026', '44h semanais'], ['A partir de dez/2026 (EC 141/2026)', '42h semanais'], ['A partir de dez/2027 (EC 141/2026)', '40h semanais']])}`;
   }
 
   /* ---------------- abas ---------------- */

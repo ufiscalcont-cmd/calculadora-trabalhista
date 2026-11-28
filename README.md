@@ -27,7 +27,7 @@ dispensa sem justa causa, pedido de demissão, justa causa, acordo (art. 484-A),
 
 **Escalas de trabalho** — 6x1, 5x2, 12x36, turno ininterrupto de revezamento (6h), tempo parcial e escala personalizada (ex.: 4x2, 6x2). Cada escala define o divisor (12x36 → 220 pela jurisprudência do TST; revezamento → 180, OJ 396 SDI-1; personalizada → média semanal × 5, sem arredondar), as regras de DSR e feriados (compensados na 12x36, art. 59-A) e a prorrogação noturna. As horas noturnas podem ser calculadas pelo horário do turno (entrada, saída, intervalo e número de turnos), com a prorrogação da Súmula 60, II, TST — exceto na 12x36 — e as janelas rurais (lavoura 21h–5h, pecuária 20h–4h). Há alerta quando a escala passa do limite da EC 141/2026 na competência.
 
-**Tabelas 2026** — editáveis na própria tela, para atualizar quando sair portaria nova.
+**Tabelas 2026** — somente para consulta na própria tela (INSS, IRRF e redutor, salário mínimo, salário-família, seguro-desemprego, FGTS e jornada). Os valores ficam em `TABELAS_2026` no `calc.js` e são atualizados no código quando sair portaria nova.
 
 **PDF em papel timbrado** — cada resultado pode ser salvo em PDF com cabeçalho e rodapé da uFiscal, dados do cálculo, tabela de verbas com incidências, memória de FGTS/IRRF, observações, linhas de assinatura e o aviso de responsabilidade.
 
